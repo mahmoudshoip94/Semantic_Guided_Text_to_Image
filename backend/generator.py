@@ -7,7 +7,7 @@ import torch
 
 from .model import load_pipeline
 
-# Serialise all generation requests – the pipeline is not thread‑safe
+# Serialise all generation requests – the pipeline is not thread-safe.
 _lock = threading.Lock()
 
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "outputs")
@@ -24,10 +24,10 @@ def generate_image(
     height: int = 1024,
 ) -> dict:
     """Run the same inference call as the Streamlit app and save the result."""
-    pipe = load_pipeline()
-    generator = torch.Generator(device="cuda").manual_seed(int(seed))
+    with _lock:                     # acquire lock BEFORE loading the pipeline
+        pipe = load_pipeline()
+        generator = torch.Generator(device="cuda").manual_seed(int(seed))
 
-    with _lock:                     # only one generation at a time
         try:
             start = time.time()
             result = pipe(
@@ -58,7 +58,6 @@ def generate_image(
     filepath = os.path.join(OUTPUT_DIR, filename)
     image.save(filepath, format="PNG")
 
-    # Release temporary objects
     del result
     del image
     torch.cuda.empty_cache()

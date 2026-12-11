@@ -1,25 +1,25 @@
 # backend/main.py
+import os
 from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from typing import Optional
 
 from .model import load_pipeline
 from .generator import generate_image, OUTPUT_DIR
 
-app = FastAPI(title="SDXL FastAPI Backend")
+# Absolute paths so the app works no matter where it is started from
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
 
-# Allow the frontend (any origin) to call the API
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+app = FastAPI(title="Semantic-Guided Text-to-Image")
 
 # Serve generated images
 app.mount("/outputs", StaticFiles(directory=OUTPUT_DIR), name="outputs")
+
+# Serve frontend assets (CSS / JS)
+app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
 
 class GenerateRequest(BaseModel):
@@ -42,10 +42,16 @@ def startup_event():
         print(f"[startup] Failed to load pipeline: {exc}")
 
 
+@app.get("/")
+def serve_index():
+    """Serve the frontend entry point."""
+    return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
+
+
 @app.get("/health")
 def health():
     try:
-        load_pipeline()                     # will raise if still broken
+        load_pipeline()                     # raises if still broken
         return {"status": "ok", "model_loaded": True}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
