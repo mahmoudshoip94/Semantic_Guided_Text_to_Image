@@ -1,0 +1,12 @@
+# New backend dependencies
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+
+# ML stack – DO NOT change versions.
+# These match your current environment.
+diffusers==0.43.0
+transformers==5.27.0
+accelerate==1.16.0
+safetensors==0.8.0
+Pillow>=10.0
