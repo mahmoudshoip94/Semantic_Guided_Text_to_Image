@@ -1,4 +1,0 @@
-# NLP engine only: CPU, no GPU needed
-spacy==3.8.21
-pytest
-# then run once:  python -m spacy download en_core_web_sm
