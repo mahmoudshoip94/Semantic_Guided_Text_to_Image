@@ -1,0 +1,9 @@
+# CV evaluation engine (modules/CV). Uses the same pinned ML stack as backend/requirements.txt.
+# Models are pretrained and downloaded from Hugging Face on first use:
+#   IDEA-Research/grounding-dino-tiny  (~0.7 GB)   object detection
+#   openai/clip-vit-base-patch32       (~0.6 GB)   prompt-image similarity
+torch
+transformers==5.27.0
+Pillow>=10.0
+numpy
+pytest
