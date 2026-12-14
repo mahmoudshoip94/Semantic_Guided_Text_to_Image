@@ -144,3 +144,19 @@ textarea:focus, input:focus {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.btn-wide { width: 100%; padding: 0.6rem; margin-top: 0.5rem; font-size: 0.9rem; }
+.report { margin-top: 1.5rem; }
+.report h2 { font-size: 1.05rem; margin: 1rem 0 0.5rem; }
+.report h2:first-child { margin-top: 0; }
+.table-wrap { overflow-x: auto; margin-top: 0.5rem; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--border); }
+.status { font-weight: 700; }
+.status.pass { color: #4ade80; }
+.status.fail { color: var(--error); }
+.status.unknown { color: #fbbf24; }
+.attempts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+.attempt { border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem; }
+.attempt.best { border-color: var(--accent); }
+.attempt img { width: 100%; border-radius: 6px; }
+.attempt figcaption { font-size: 0.8rem; color: var(--muted); margin-top: 0.4rem; overflow-wrap: anywhere; }

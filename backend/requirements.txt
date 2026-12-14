@@ -10,3 +10,8 @@ transformers==5.27.0
 accelerate==1.16.0
 safetensors==0.8.0
 Pillow>=10.0
+
+# NLP + CV integration
+spacy>=3.8,<3.9
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+numpy

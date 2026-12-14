@@ -29,7 +29,11 @@ def load_pipeline():
                 use_safetensors=True,
             )
             # Same VRAM optimisations as app.py
-            pipe.enable_model_cpu_offload()
+            if torch.cuda.is_available() and torch.cuda.get_device_properties(0).total_memory > 12e9:
+                pipe.to("cuda")             # big GPU (e.g. Colab T4): saves system RAM
+                pipe.vae.enable_tiling()
+            else:
+                pipe.enable_model_cpu_offload()
             pipe.vae.enable_slicing()
             pipe.enable_attention_slicing("max")
             if hasattr(pipe, "_progress_bar_config"):

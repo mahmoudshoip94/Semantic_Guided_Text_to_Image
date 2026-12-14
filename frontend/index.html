@@ -47,7 +47,8 @@
             </div>
           </div>
 
-          <button type="submit" id="generate-btn" class="btn-primary">Generate</button>
+          <button type="submit" id="generate-btn" class="btn-primary">Generate &amp; Verify</button>
+          <button type="button" id="direct-btn" class="btn-secondary btn-wide">Generate only (baseline)</button>
         </form>
       </section>
 
@@ -69,6 +70,25 @@
         </div>
       </section>
     </main>
+
+    <section id="report" class="panel report hidden">
+      <h2>NLP analysis</h2>
+      <p id="nlp-summary"></p>
+      <p class="metadata" id="prompts"></p>
+
+      <h2>Verification report</h2>
+      <p id="score"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Requirement</th><th>Observed</th><th>Status</th></tr></thead>
+          <tbody id="checks"></tbody>
+        </table>
+      </div>
+      <p class="metadata" id="notes"></p>
+
+      <h2>Attempts</h2>
+      <div id="attempts" class="attempts"></div>
+    </section>
   </div>
   <script src="/static/script.js"></script>
 </body>

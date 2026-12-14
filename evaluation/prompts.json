@@ -1,0 +1,1015 @@
+[
+ {
+  "id": "p01",
+  "split": "dev",
+  "category": "single",
+  "prompt": "A red apple",
+  "objects": [
+   {
+    "name": "apple",
+    "count": 1,
+    "color": "red"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p02",
+  "split": "dev",
+  "category": "single",
+  "prompt": "A white cat",
+  "objects": [
+   {
+    "name": "cat",
+    "count": 1,
+    "color": "white"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p03",
+  "split": "dev",
+  "category": "count",
+  "prompt": "Two dogs",
+  "objects": [
+   {
+    "name": "dog",
+    "count": 2,
+    "color": null
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p04",
+  "split": "dev",
+  "category": "count",
+  "prompt": "Three yellow bananas",
+  "objects": [
+   {
+    "name": "banana",
+    "count": 3,
+    "color": "yellow"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p05",
+  "split": "dev",
+  "category": "color",
+  "prompt": "A blue car and a red bicycle",
+  "objects": [
+   {
+    "name": "car",
+    "count": 1,
+    "color": "blue"
+   },
+   {
+    "name": "bicycle",
+    "count": 1,
+    "color": "red"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p06",
+  "split": "dev",
+  "category": "relation",
+  "prompt": "A cup to the left of a book",
+  "objects": [
+   {
+    "name": "cup",
+    "count": 1,
+    "color": null
+   },
+   {
+    "name": "book",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "left_of",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p07",
+  "split": "dev",
+  "category": "relation",
+  "prompt": "A clock above a chair",
+  "objects": [
+   {
+    "name": "clock",
+    "count": 1,
+    "color": null
+   },
+   {
+    "name": "chair",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "above",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p08",
+  "split": "dev",
+  "category": "combined",
+  "prompt": "Two red apples to the left of a green bottle",
+  "objects": [
+   {
+    "name": "apple",
+    "count": 2,
+    "color": "red"
+   },
+   {
+    "name": "bottle",
+    "count": 1,
+    "color": "green"
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "left_of",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p09",
+  "split": "dev",
+  "category": "combined",
+  "prompt": "A black dog to the right of a white chair",
+  "objects": [
+   {
+    "name": "dog",
+    "count": 1,
+    "color": "black"
+   },
+   {
+    "name": "chair",
+    "count": 1,
+    "color": "white"
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "right_of",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p10",
+  "split": "dev",
+  "category": "combined",
+  "prompt": "A yellow ball below a blue table",
+  "objects": [
+   {
+    "name": "ball",
+    "count": 1,
+    "color": "yellow"
+   },
+   {
+    "name": "table",
+    "count": 1,
+    "color": "blue"
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "below",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p11",
+  "split": "test",
+  "category": "single",
+  "prompt": "A green bottle",
+  "objects": [
+   {
+    "name": "bottle",
+    "count": 1,
+    "color": "green"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p12",
+  "split": "test",
+  "category": "single",
+  "prompt": "A brown horse",
+  "objects": [
+   {
+    "name": "horse",
+    "count": 1,
+    "color": "brown"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p13",
+  "split": "test",
+  "category": "single",
+  "prompt": "A yellow umbrella",
+  "objects": [
+   {
+    "name": "umbrella",
+    "count": 1,
+    "color": "yellow"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p14",
+  "split": "test",
+  "category": "single",
+  "prompt": "A black laptop",
+  "objects": [
+   {
+    "name": "laptop",
+    "count": 1,
+    "color": "black"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p15",
+  "split": "test",
+  "category": "count",
+  "prompt": "Two cats",
+  "objects": [
+   {
+    "name": "cat",
+    "count": 2,
+    "color": null
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p16",
+  "split": "test",
+  "category": "count",
+  "prompt": "Three chairs",
+  "objects": [
+   {
+    "name": "chair",
+    "count": 3,
+    "color": null
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p17",
+  "split": "test",
+  "category": "count",
+  "prompt": "Four oranges",
+  "objects": [
+   {
+    "name": "orange",
+    "count": 4,
+    "color": null
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p18",
+  "split": "test",
+  "category": "count",
+  "prompt": "Two birds",
+  "objects": [
+   {
+    "name": "bird",
+    "count": 2,
+    "color": null
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p19",
+  "split": "test",
+  "category": "count",
+  "prompt": "Five cups",
+  "objects": [
+   {
+    "name": "cup",
+    "count": 5,
+    "color": null
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p20",
+  "split": "test",
+  "category": "count",
+  "prompt": "Three books",
+  "objects": [
+   {
+    "name": "book",
+    "count": 3,
+    "color": null
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p21",
+  "split": "test",
+  "category": "color",
+  "prompt": "A red car and a green bench",
+  "objects": [
+   {
+    "name": "car",
+    "count": 1,
+    "color": "red"
+   },
+   {
+    "name": "bench",
+    "count": 1,
+    "color": "green"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p22",
+  "split": "test",
+  "category": "color",
+  "prompt": "A white dog and a black cat",
+  "objects": [
+   {
+    "name": "dog",
+    "count": 1,
+    "color": "white"
+   },
+   {
+    "name": "cat",
+    "count": 1,
+    "color": "black"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p23",
+  "split": "test",
+  "category": "color",
+  "prompt": "A blue vase and a yellow banana",
+  "objects": [
+   {
+    "name": "vase",
+    "count": 1,
+    "color": "blue"
+   },
+   {
+    "name": "banana",
+    "count": 1,
+    "color": "yellow"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p24",
+  "split": "test",
+  "category": "color",
+  "prompt": "A pink backpack and a brown suitcase",
+  "objects": [
+   {
+    "name": "backpack",
+    "count": 1,
+    "color": "pink"
+   },
+   {
+    "name": "suitcase",
+    "count": 1,
+    "color": "brown"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p25",
+  "split": "test",
+  "category": "color",
+  "prompt": "A purple balloon and an orange kite",
+  "objects": [
+   {
+    "name": "balloon",
+    "count": 1,
+    "color": "purple"
+   },
+   {
+    "name": "kite",
+    "count": 1,
+    "color": "orange"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p26",
+  "split": "test",
+  "category": "color",
+  "prompt": "A green apple and a red cup",
+  "objects": [
+   {
+    "name": "apple",
+    "count": 1,
+    "color": "green"
+   },
+   {
+    "name": "cup",
+    "count": 1,
+    "color": "red"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p27",
+  "split": "test",
+  "category": "relation",
+  "prompt": "A dog to the left of a bicycle",
+  "objects": [
+   {
+    "name": "dog",
+    "count": 1,
+    "color": null
+   },
+   {
+    "name": "bicycle",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "left_of",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p28",
+  "split": "test",
+  "category": "relation",
+  "prompt": "A bottle to the right of a laptop",
+  "objects": [
+   {
+    "name": "bottle",
+    "count": 1,
+    "color": null
+   },
+   {
+    "name": "laptop",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "right_of",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p29",
+  "split": "test",
+  "category": "relation",
+  "prompt": "A bird above a car",
+  "objects": [
+   {
+    "name": "bird",
+    "count": 1,
+    "color": null
+   },
+   {
+    "name": "car",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "above",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p30",
+  "split": "test",
+  "category": "relation",
+  "prompt": "A cat below a table",
+  "objects": [
+   {
+    "name": "cat",
+    "count": 1,
+    "color": null
+   },
+   {
+    "name": "table",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "below",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p31",
+  "split": "test",
+  "category": "relation",
+  "prompt": "A chair to the left of a television",
+  "objects": [
+   {
+    "name": "chair",
+    "count": 1,
+    "color": null
+   },
+   {
+    "name": "television",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "left_of",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p32",
+  "split": "test",
+  "category": "relation",
+  "prompt": "A kite above a bench",
+  "objects": [
+   {
+    "name": "kite",
+    "count": 1,
+    "color": null
+   },
+   {
+    "name": "bench",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "above",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p33",
+  "split": "test",
+  "category": "combined",
+  "prompt": "Two white cups to the left of a red teapot",
+  "objects": [
+   {
+    "name": "cup",
+    "count": 2,
+    "color": "white"
+   },
+   {
+    "name": "teapot",
+    "count": 1,
+    "color": "red"
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "left_of",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p34",
+  "split": "test",
+  "category": "combined",
+  "prompt": "A blue book to the right of three green apples",
+  "objects": [
+   {
+    "name": "book",
+    "count": 1,
+    "color": "blue"
+   },
+   {
+    "name": "apple",
+    "count": 3,
+    "color": "green"
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "right_of",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p35",
+  "split": "test",
+  "category": "combined",
+  "prompt": "A red balloon above two brown chairs",
+  "objects": [
+   {
+    "name": "balloon",
+    "count": 1,
+    "color": "red"
+   },
+   {
+    "name": "chair",
+    "count": 2,
+    "color": "brown"
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "above",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p36",
+  "split": "test",
+  "category": "combined",
+  "prompt": "A black cat below a yellow clock",
+  "objects": [
+   {
+    "name": "cat",
+    "count": 1,
+    "color": "black"
+   },
+   {
+    "name": "clock",
+    "count": 1,
+    "color": "yellow"
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "below",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p37",
+  "split": "test",
+  "category": "combined",
+  "prompt": "Three oranges to the left of a blue bowl",
+  "objects": [
+   {
+    "name": "orange",
+    "count": 3,
+    "color": null
+   },
+   {
+    "name": "bowl",
+    "count": 1,
+    "color": "blue"
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "left_of",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p38",
+  "split": "test",
+  "category": "combined",
+  "prompt": "A green car to the right of two black motorcycles",
+  "objects": [
+   {
+    "name": "car",
+    "count": 1,
+    "color": "green"
+   },
+   {
+    "name": "motorcycle",
+    "count": 2,
+    "color": "black"
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "right_of",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p39",
+  "split": "test",
+  "category": "combined",
+  "prompt": "A white bird above a red fire hydrant",
+  "objects": [
+   {
+    "name": "bird",
+    "count": 1,
+    "color": "white"
+   },
+   {
+    "name": "fire hydrant",
+    "count": 1,
+    "color": "red"
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "above",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p40",
+  "split": "test",
+  "category": "combined",
+  "prompt": "Two yellow ducks below a pink umbrella",
+  "objects": [
+   {
+    "name": "duck",
+    "count": 2,
+    "color": "yellow"
+   },
+   {
+    "name": "umbrella",
+    "count": 1,
+    "color": "pink"
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "below",
+    1
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p41",
+  "split": "hard",
+  "category": "negation",
+  "prompt": "A table without a chair",
+  "objects": [
+   {
+    "name": "table",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [],
+  "needs_flag": true
+ },
+ {
+  "id": "p42",
+  "split": "hard",
+  "category": "negation",
+  "prompt": "A park with no dogs",
+  "objects": [
+   {
+    "name": "park",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [],
+  "needs_flag": true
+ },
+ {
+  "id": "p43",
+  "split": "hard",
+  "category": "vague",
+  "prompt": "Several red flowers",
+  "objects": [
+   {
+    "name": "flower",
+    "count": null,
+    "color": "red"
+   }
+  ],
+  "relations": [],
+  "needs_flag": true
+ },
+ {
+  "id": "p44",
+  "split": "hard",
+  "category": "vague",
+  "prompt": "Some books on a desk",
+  "objects": [
+   {
+    "name": "book",
+    "count": null,
+    "color": null
+   },
+   {
+    "name": "desk",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "on",
+    1
+   ]
+  ],
+  "needs_flag": true
+ },
+ {
+  "id": "p45",
+  "split": "hard",
+  "category": "paraphrase",
+  "prompt": "On the left side of a blue chair there is a red ball",
+  "objects": [
+   {
+    "name": "chair",
+    "count": 1,
+    "color": "blue"
+   },
+   {
+    "name": "ball",
+    "count": 1,
+    "color": "red"
+   }
+  ],
+  "relations": [
+   [
+    1,
+    "left_of",
+    0
+   ]
+  ],
+  "needs_flag": false
+ },
+ {
+  "id": "p46",
+  "split": "hard",
+  "category": "paraphrase",
+  "prompt": "The car is red and the bicycle is green",
+  "objects": [
+   {
+    "name": "car",
+    "count": 1,
+    "color": "red"
+   },
+   {
+    "name": "bicycle",
+    "count": 1,
+    "color": "green"
+   }
+  ],
+  "relations": [],
+  "needs_flag": false
+ },
+ {
+  "id": "p47",
+  "split": "hard",
+  "category": "reference",
+  "prompt": "A dog next to a cat. It is black",
+  "objects": [
+   {
+    "name": "dog",
+    "count": 1,
+    "color": null
+   },
+   {
+    "name": "cat",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "next_to",
+    1
+   ]
+  ],
+  "needs_flag": true
+ },
+ {
+  "id": "p48",
+  "split": "hard",
+  "category": "compound",
+  "prompt": "A traffic light above a stop sign",
+  "objects": [
+   {
+    "name": "traffic light",
+    "count": 1,
+    "color": null
+   },
+   {
+    "name": "stop sign",
+    "count": 1,
+    "color": null
+   }
+  ],
+  "relations": [
+   [
+    0,
+    "above",
+    1
+   ]
+  ],
+  "needs_flag": false
+ }
+]
