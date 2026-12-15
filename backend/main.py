@@ -8,6 +8,7 @@ from typing import Optional
 
 from .model import load_pipeline
 from .generator import generate_image, OUTPUT_DIR
+from .pipeline import generate_and_verify
 
 # Absolute paths so the app works no matter where it is started from
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -80,5 +81,21 @@ def generate(req: GenerateRequest):
                 "height": result["height"],
             },
         }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+@app.post("/generate-verify")
+def generate_verify(req: GenerateRequest):
+    """NLP -> SDXL -> CV check -> bounded correction (max 3 images)."""
+    if not req.prompt.strip():
+        raise HTTPException(status_code=422, detail="Prompt is empty")
+    try:
+        return generate_and_verify(
+            prompt=req.prompt,
+            negative_prompt=req.negative_prompt,
+            num_inference_steps=req.num_inference_steps,
+            guidance_scale=req.guidance_scale,
+            seed=req.seed,
+        )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
