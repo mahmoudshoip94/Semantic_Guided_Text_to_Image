@@ -1,0 +1,20 @@
+[
+  {"id":"color", "prompt":"A green bottle.", "objects":[["bottle",1,"green"]], "relations":[], "context":[]},
+  {"id":"example", "prompt":"Two red apples to the left of a green bottle on a wooden table.", "objects":[["apple",2,"red"],["bottle",1,"green"]], "relations":[[0,"left_of",1]], "context":["wooden table"]},
+  {"id":"positioned", "prompt":"Exactly two red cups are positioned to the left of a blue book.", "objects":[["cup",2,"red"],["book",1,"blue"]], "relations":[[0,"left_of",1]], "context":[]},
+  {"id":"single", "prompt":"A single yellow banana is to the right of three purple balloons.", "objects":[["banana",1,"yellow"],["balloon",3,"purple"]], "relations":[[0,"right_of",1]], "context":[]},
+  {"id":"above", "prompt":"A black clock above a white chair.", "objects":[["clock",1,"black"],["chair",1,"white"]], "relations":[[0,"above",1]], "context":[]},
+  {"id":"located", "prompt":"One orange ball is located below two blue kites.", "objects":[["ball",1,"orange"],["kite",2,"blue"]], "relations":[[0,"below",1]], "context":[]},
+  {"id":"placed", "prompt":"Three white mugs are placed to the right of one red plate.", "objects":[["mug",3,"white"],["plate",1,"red"]], "relations":[[0,"right_of",1]], "context":[]},
+  {"id":"fronted", "prompt":"To the left of a blue chair there is a red ball.", "objects":[["chair",1,"blue"],["ball",1,"red"]], "relations":[[1,"left_of",0]], "context":[]},
+  {"id":"same_class", "prompt":"A red car is left of a blue car.", "objects":[["car",1,"red"],["car",1,"blue"]], "relations":[[0,"left_of",1]], "context":[]},
+  {"id":"plural", "prompt":"Dogs next to a red bicycle.", "objects":[["dog",null,null],["bicycle",1,"red"]], "relations":[[0,"next_to",1]], "context":[]},
+  {"id":"compound", "prompt":"A traffic light above a stop sign.", "objects":[["traffic light",1,null],["stop sign",1,null]], "relations":[[0,"above",1]], "context":[]},
+  {"id":"predicative", "prompt":"The car is red and the bicycle is green.", "objects":[["car",1,"red"],["bicycle",1,"green"]], "relations":[], "context":[]},
+  {"id":"irregular", "prompt":"Two people beside a black sheep.", "objects":[["person",2,null],["sheep",1,"black"]], "relations":[[0,"next_to",1]], "context":[]},
+  {"id":"ambiguous", "prompt":"A dog next to a cat. It is black.", "reject":true},
+  {"id":"negation", "prompt":"A red cup without a spoon.", "reject":true},
+  {"id":"alternative", "prompt":"A red or blue bottle.", "reject":true},
+  {"id":"vague", "prompt":"Several yellow flowers.", "objects":[["flower",null,"yellow"]], "relations":[], "context":[]},
+  {"id":"context", "prompt":"Two white cups on a wooden table at sunset.", "objects":[["cup",2,"white"]], "relations":[], "context":["wooden table","sunset"]}
+]

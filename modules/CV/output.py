@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Optional
+import math
 
 PASS, FAIL, UNKNOWN = "pass", "fail", "unknown"
 
@@ -32,6 +33,10 @@ class Detection:
     box: tuple[float, float, float, float]
     score: float
     phrase: str = ""        # raw text label returned by the detector
+    id: str = ""
+    uncertain: bool = False
+    notes: list[str] = field(default_factory=list)
+    suppressed_by: Optional[str] = None
 
     @property
     def center(self) -> tuple[float, float]:
@@ -40,9 +45,15 @@ class Detection:
 
     def to_dict(self) -> dict:
         return {
+            "id": self.id,
             "label": self.label,
             "box": [round(v, 1) for v in self.box],
             "score": round(self.score, 3),
+            "semantic_adherence_score": round(self.score, 3),
+            "phrase": self.phrase,
+            "uncertain": self.uncertain,
+            "notes": list(self.notes),
+            "suppressed_by": self.suppressed_by,
         }
 
 
@@ -53,6 +64,7 @@ class Check:
     observed: str           # human-readable evidence, e.g. "1 confident dog"
     status: str             # pass | fail | unknown
     object_ids: list[int] = field(default_factory=list)
+    detection_ids: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -61,6 +73,7 @@ class Check:
             "observed": self.observed,
             "status": self.status,
             "object_ids": list(self.object_ids),
+            "detection_ids": list(self.detection_ids),
         }
 
 
@@ -71,6 +84,10 @@ class EvaluationReport:
     unverified: list[str] = field(default_factory=list)   # requirements the MVP cannot check
     clip_score: Optional[float] = None                     # prompt-image similarity, 0..100
     warnings: list[str] = field(default_factory=list)
+    raw_detections: list[Detection] = field(default_factory=list)
+    assignments: list[dict] = field(default_factory=list)
+    color_evidence: list[dict] = field(default_factory=list)
+    thresholds: dict = field(default_factory=dict)
 
     # ---- scoring --------------------------------------------------------
     def _count(self, status: str) -> int:
@@ -118,16 +135,24 @@ class EvaluationReport:
             "unknown": self.unknown,
             "unknown_rate": round(self.unknown_rate, 3),
             "coverage": round(self.coverage, 3),
-            "clip_score": None if self.clip_score is None else round(self.clip_score, 2),
+            "clip_score": (round(self.clip_score, 2) if self.clip_score is not None
+                           and math.isfinite(self.clip_score) else None),
             "checks": [c.to_dict() for c in self.checks],
             "unverified": list(self.unverified),
             "detections": [d.to_dict() for d in self.detections],
             "warnings": list(self.warnings),
+            "raw_detections": [d.to_dict() for d in self.raw_detections],
+            "assignments": list(self.assignments),
+            "color_evidence": list(self.color_evidence),
+            "thresholds": dict(self.thresholds),
         }
 
 
 def rank_key(report: EvaluationReport) -> tuple:
     """Sort key to pick the best candidate image (proposal §07 step 04):
-    more passes first, then fewer unknowns, then higher CLIP score.
+    More supported passes first, then fewer confirmed failures, then CLIP
+    prompt-image similarity. CLIP is not a visual quality measurement.
     Use: best = max(reports, key=rank_key)."""
-    return (report.score, -report.unknown_rate, report.clip_score or 0.0)
+    clip = report.clip_score
+    return (report.score, -report.failed,
+            clip if clip is not None and math.isfinite(clip) else float("-inf"))

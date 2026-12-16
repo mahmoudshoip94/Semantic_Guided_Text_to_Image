@@ -13,6 +13,7 @@ import os
 from typing import Optional
 
 from PIL import Image
+from modules.gpu import gpu_operation
 
 MODEL_ID = os.getenv("CV_CLIP_ID", "openai/clip-vit-base-patch32")
 
@@ -32,6 +33,7 @@ class ClipSimilarity:
         self._model = None
         self._processor = None
 
+    @gpu_operation("CLIP loading")
     def load(self) -> None:
         if self._model is not None:
             return
@@ -39,11 +41,18 @@ class ClipSimilarity:
         from transformers import CLIPModel, CLIPProcessor
 
         if self.device is None:
-            self.device = "cuda" if torch.cuda.is_available() else "cpu"
+            self.device = os.getenv("CV_DEVICE", "cuda" if torch.cuda.is_available() else "cpu")
         self._processor = CLIPProcessor.from_pretrained(self.model_id)
-        self._model = CLIPModel.from_pretrained(self.model_id).to(self.device).eval()
+        self._model = CLIPModel.from_pretrained(self.model_id).eval()
 
+    @gpu_operation("CLIP offload")
+    def offload(self) -> None:
+        if self._model is not None:
+            self._model.to("cpu")
+
+    @gpu_operation("CLIP unloading")
     def unload(self) -> None:
+        self.offload()
         self._model = None
         self._processor = None
         try:
@@ -53,7 +62,16 @@ class ClipSimilarity:
         except ImportError:
             pass
 
+    @gpu_operation("CLIP similarity")
     def score(self, image: Image.Image, text: str) -> float:
+        try:
+            self.load()
+            self._model.to(self.device)
+            return self._score(image, text)
+        finally:
+            self.offload()
+
+    def _score(self, image: Image.Image, text: str) -> float:
         import torch
 
         self.load()

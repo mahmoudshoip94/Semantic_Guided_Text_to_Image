@@ -1,4 +1,4 @@
-"""Run variants A, B, A3, C, D on the annotated prompts (needs a GPU).
+"""Offline legacy comparison with fixed settings and sequential feedback seeds.
 
     python -m evaluation.run_ablation --split dev  --out results/dev
     python -m evaluation.run_ablation --split test --out results/test
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.feedback.loop import VARIANTS, run_variant
+from modules.feedback.loop import EVALUATION_VARIANTS, run_variant
 from modules.NLP.parser import parse_prompt
 
 PROMPTS = Path(__file__).with_name("prompts.json")
@@ -74,11 +74,11 @@ def web_evaluator():
     return _Evaluator()
 
 
-def main(argv=None, generate=None, evaluator=None):
+def main(argv=None, generate=None, evaluator=None, prompt_validator=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="test", choices=["dev", "test"])
     ap.add_argument("--out", required=True)
-    ap.add_argument("--variants", nargs="+", default=list(VARIANTS), choices=list(VARIANTS))
+    ap.add_argument("--variants", nargs="+", default=list(EVALUATION_VARIANTS), choices=list(EVALUATION_VARIANTS))
     ap.add_argument("--steps", type=int, default=30)
     ap.add_argument("--guidance", type=float, default=7.5)
     ap.add_argument("--size", type=int, default=1024)
@@ -89,6 +89,7 @@ def main(argv=None, generate=None, evaluator=None):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     config = {k: getattr(args, k) for k in ("split", "steps", "guidance", "size", "seed")}
+    config["evaluation_protocol"] = "sequential-seed-qwen-v2"
     config_file = out / "config.json"
     if config_file.exists() and json.loads(config_file.read_text()) != config:
         raise SystemExit(f"{out} was created with other settings; use a new --out folder")
@@ -105,21 +106,30 @@ def main(argv=None, generate=None, evaluator=None):
 
     cached = CachedGenerator(generate or sdxl_generator(args.steps, args.guidance, args.size), out / "images")
     timed = TimedEvaluator(evaluator or web_evaluator())
+    if generate is None and prompt_validator is None:
+        from backend.generator import validate_prompt
+        prompt_validator = validate_prompt
 
     for n, row in enumerate(rows, 1):
         scene = parse_prompt(row["prompt"])
         for variant in args.variants:
             if (row["id"], variant) in done:
                 continue
-            result = run_variant(variant, row["prompt"], scene, cached, timed, seed=args.seed)
+            mode = EVALUATION_VARIANTS[variant]
+            result = run_variant("D", row["prompt"], scene, cached, timed, seed=args.seed,
+                                 prompt_validator=prompt_validator, evaluation_mode=mode)
             best = result.best
-            uses_verifier = VARIANTS[variant][1] > 1
             latency = sum(c.seconds for c in result.candidates)
-            if uses_verifier:
-                latency += sum(timed.seconds[c.image.info["file"]] for c in result.candidates)
+            latency += sum(timed.seconds[c.image.info["file"]] for c in result.candidates)
+            latency += sum(event.get("seconds") or 0 for event in result.correction_events)
             names = [o["name"] for o in scene["objects"]]
             record = {
                 "id": row["id"], "variant": variant, "image": best.image.info["file"],
+                "evaluation_mode": mode, "base_seed": args.seed,
+                "seeds": [c.seed for c in result.candidates],
+                "original_prompt": row["prompt"], "correction_events": result.correction_events,
+                "attempts": [{"attempt": c.attempt, "seed": c.seed, "actual_generation_prompt": c.prompt,
+                              "correction": c.correction, "report": c.report.to_dict()} for c in result.candidates],
                 "prompt_used": best.prompt, "generations": len(result.candidates),
                 "seconds": round(latency, 2), "verifier": best.report.to_dict(),
                 "verifier_counts": {name: sum(d.label == name and d.score >= 0.35

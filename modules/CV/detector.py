@@ -11,11 +11,14 @@ No training / fine-tuning happens here.
 from __future__ import annotations
 
 import os
+import math
+import re
 from typing import Iterable, Optional, Protocol
 
 from PIL import Image
 
 from .output import Detection
+from modules.gpu import gpu_operation
 
 MODEL_ID = os.getenv("CV_DETECTOR_ID", "IDEA-Research/grounding-dino-tiny")
 
@@ -24,8 +27,8 @@ MODEL_ID = os.getenv("CV_DETECTOR_ID", "IDEA-Research/grounding-dino-tiny")
 LOW_THRESHOLD = 0.25
 CONFIDENT_THRESHOLD = 0.35
 TEXT_THRESHOLD = 0.25
-NMS_IOU = 0.5
-NESTED = 0.85           # a box >= 85% inside a better same-class box is a duplicate
+NMS_IOU = 0.90          # suppress only near-identical same-class boxes
+NESTED = 0.85           # containment alone is ambiguous, never enough to suppress
 
 
 class BaseDetector(Protocol):
@@ -56,36 +59,51 @@ def containment(a: tuple, b: tuple) -> float:
 
 def nms(detections: list[Detection], iou_threshold: float = NMS_IOU,
         contain_threshold: float = NESTED) -> list[Detection]:
-    """Class-aware non-maximum suppression: keep the best box of each overlapping group.
-    A box almost fully inside a better box of the same class is a duplicate too
-    (Grounding DINO often returns the whole object plus a part of it)."""
+    """Suppress near-identical boxes; retain uncertain overlaps for inspection.
+
+    Nested boxes may be distinct occluded objects. They must not silently become
+    either one confident instance or two confident instances.
+    """
     kept: list[Detection] = []
+    for index, d in enumerate(detections, 1):
+        if not d.id:
+            d.id = f"d{index}"
     for d in sorted(detections, key=lambda d: -d.score):
-        duplicate = any(
-            k.label == d.label and (iou(k.box, d.box) >= iou_threshold
-                                    or containment(k.box, d.box) >= contain_threshold)
-            for k in kept
-        )
-        if not duplicate:
-            kept.append(d)
+        duplicate = next((k for k in kept if k.label == d.label
+                          and iou(k.box, d.box) >= iou_threshold), None)
+        if duplicate is not None:
+            d.suppressed_by = duplicate.id
+            d.notes.append("near-identical same-class box suppressed")
+            continue
+        kept.append(d)
+    for i, d in enumerate(kept):
+        for other in kept[i + 1:]:
+            overlap = iou(d.box, other.box)
+            ambiguous = (d.label == other.label and
+                         (overlap >= 0.5 or containment(d.box, other.box) >= contain_threshold))
+            # A near-identical physical region with two class labels is not two instances.
+            ambiguous |= d.label != other.label and overlap >= 0.85
+            if ambiguous:
+                for a, b in ((d, other), (other, d)):
+                    a.uncertain = True
+                    a.notes.append(f"ambiguous overlap with {b.id}")
     return kept
 
 
 def match_phrase(phrase: str, names: list[str]) -> Optional[str]:
     """Map the detector's text label (e.g. 'dog', 'red car') back to one requested name."""
-    words = set(phrase.lower().replace(".", " ").split())
-    best, best_score = None, 0
-    for name in names:
-        n = name.lower()
-        if n in phrase.lower():
-            score = 2 + len(n)          # full name present; longer names win ties
-        elif n.split()[-1] in words:
-            score = 1                   # head noun present ("light" of "traffic light")
-        else:
-            continue
-        if score > best_score:
-            best, best_score = name, score
-    return best
+    tokens = re.findall(r"\w+", phrase.lower())
+    text = " " + " ".join(tokens) + " "
+    matches = [name for name in names if " " + name.lower() + " " in text]
+    # Prefer a compound over its own head noun, but reject multi-class phrases.
+    matches = [n for n in matches if not any(n != m and n.lower() in m.lower().split()
+                                            for m in matches)]
+    if len(matches) == 1:
+        return matches[0]
+    if matches:
+        return None
+    heads = [n for n in names if n.lower().split()[-1] in tokens]
+    return heads[0] if len(heads) == 1 else None
 
 
 def build_query(names: Iterable[str]) -> str:
@@ -110,7 +128,10 @@ class GroundingDinoDetector:
         self.text_threshold = text_threshold
         self._processor = None
         self._model = None
+        self.last_detections: list[Detection] = []
+        self.last_warnings: list[str] = []
 
+    @gpu_operation("Grounding DINO loading")
     def load(self) -> None:
         if self._model is not None:
             return
@@ -118,13 +139,20 @@ class GroundingDinoDetector:
         from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
 
         if self.device is None:
-            self.device = "cuda" if torch.cuda.is_available() else "cpu"
+            self.device = os.getenv("CV_DEVICE", "cuda" if torch.cuda.is_available() else "cpu")
         self._processor = AutoProcessor.from_pretrained(self.model_id)
         self._model = AutoModelForZeroShotObjectDetection.from_pretrained(self.model_id)
-        self._model.to(self.device).eval()
+        self._model.eval()  # CPU cache; detect() owns the temporary GPU residency.
 
+    @gpu_operation("Grounding DINO offload")
+    def offload(self) -> None:
+        if self._model is not None:
+            self._model.to("cpu")
+
+    @gpu_operation("Grounding DINO unloading")
     def unload(self) -> None:
         """Free the GPU memory (call before generating the next SDXL candidate)."""
+        self.offload()
         self._model = None
         self._processor = None
         try:
@@ -134,10 +162,25 @@ class GroundingDinoDetector:
         except ImportError:
             pass
 
+    @gpu_operation("Grounding DINO detection")
     def detect(self, image: Image.Image, names: Iterable[str]) -> list[Detection]:
+        names = list(names)
+        if not names:
+            self.last_detections, self.last_warnings = [], []
+            return []
+        try:
+            self.load()
+            self._model.to(self.device)
+            return self._detect(image, names)
+        finally:
+            self.offload()
+
+    def _detect(self, image: Image.Image, names: Iterable[str]) -> list[Detection]:
         import torch
 
         names = list(dict.fromkeys(n for n in names if n))      # unique, keep order
+        self.last_detections = []
+        self.last_warnings = []
         if not names:
             return []
         self.load()
@@ -159,14 +202,31 @@ class GroundingDinoDetector:
         phrases = result.get("text_labels", result.get("labels"))
 
         detections = []
-        for box, score, phrase in zip(result["boxes"], result["scores"], phrases):
+        for index, (box, score, phrase) in enumerate(zip(result["boxes"], result["scores"], phrases), 1):
+            coords = tuple(float(v) for v in box.tolist())
+            confidence = float(score)
+            if (not all(math.isfinite(v) for v in (*coords, confidence))
+                    or not 0 <= confidence <= 1):
+                self.last_warnings.append(f"discarded invalid detector output {index}")
+                continue
+            x0, y0, x1, y1 = coords
+            clipped = (max(0., min(x0, image.width)), max(0., min(y0, image.height)),
+                       max(0., min(x1, image.width)), max(0., min(y1, image.height)))
+            if clipped[2] <= clipped[0] or clipped[3] <= clipped[1]:
+                self.last_warnings.append(f"discarded empty detector box {index}")
+                continue
             label = match_phrase(str(phrase), names)
             if label is None:
-                continue
+                self.last_warnings.append(f"unmapped or ambiguous detector label: {phrase}")
             detections.append(Detection(
-                label=label,
-                box=tuple(float(v) for v in box.tolist()),
-                score=float(score),
+                label=label or "",
+                box=clipped,
+                score=confidence,
                 phrase=str(phrase),
+                id=f"d{index}",
+                uncertain=coords != clipped or label is None,
+                notes=(["box clipped at image boundary"] if coords != clipped else [])
+                      + (["unresolved class label"] if label is None else []),
             ))
+        self.last_detections = detections
         return nms(detections)

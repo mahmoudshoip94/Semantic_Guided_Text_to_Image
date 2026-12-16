@@ -18,6 +18,8 @@ MARGIN = 0.03           # 3% of the image width / height
 
 
 def pair_status(relation: str, subj: Detection, obj: Detection, size: tuple[int, int]) -> str:
+    if subj is obj or (subj.id and subj.id == obj.id) or subj.uncertain or obj.uncertain:
+        return UNKNOWN
     (sx, sy), (ox, oy) = subj.center, obj.center
     width, height = size
     if relation in ("left_of", "right_of"):

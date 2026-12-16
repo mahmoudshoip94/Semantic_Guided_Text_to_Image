@@ -71,12 +71,13 @@ def test_nms_removes_duplicates_of_same_class_only():
     assert a in kept and c in kept and b not in kept
 
 
-def test_nms_removes_box_nested_inside_a_better_one():
+def test_nested_boxes_remain_uncertain_instead_of_suppressing_an_instance():
     whole = Detection("fireplace", (0, 0, 200, 200), 0.6)
     part = Detection("fireplace", (20, 100, 90, 190), 0.3)      # fully inside, small IoU
     other = Detection("fireplace", (300, 0, 380, 100), 0.4)      # separate instance
     kept = nms([whole, part, other])
-    assert part not in kept and whole in kept and other in kept
+    assert part in kept and whole in kept and other in kept
+    assert part.uncertain and whole.uncertain and not other.uncertain
 
 
 # ---------------------------------------------------------------- colour
@@ -141,7 +142,8 @@ def test_proposal_example_missing_apple_and_wrong_bottle_color():
     assert s["apple count = 2"] == FAIL
     assert s["bottle count = 1"] == PASS
     assert s["bottle is green"] == FAIL
-    assert s["apple is red"] == PASS             # the apple that exists is red (proposal: PASS)
+    # One red apple cannot verify the color of both originally required instances.
+    assert s["apple is red"] == UNKNOWN
     assert s["apple left of bottle"] == UNKNOWN  # proposal: missing apple -> no full pass
     assert not report.all_passed and 0 < report.score < 1
 
@@ -150,7 +152,8 @@ def test_missing_object_and_weak_detection():
     dog, car = obj(0, "dog"), obj(1, "car")
     dets = [Detection("car", RIGHT_BOX, 0.30)]   # weak only
     s = statuses(evaluator(dets).evaluate(canvas(), scene([dog, car])))
-    assert s["dog present"] == FAIL
+    # No detection is insufficient evidence of absence.
+    assert s["dog present"] == UNKNOWN
     assert s["car present"] == UNKNOWN
 
 

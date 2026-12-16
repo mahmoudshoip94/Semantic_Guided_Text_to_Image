@@ -5,7 +5,7 @@ and deterministic rules for normalisation (proposal §04: "team-owned logic").
 """
 from __future__ import annotations
 
-from .output import COLORS, VAGUE_QUANTITY, Relationship, SceneGraph, SceneObject
+from .output import COLORS, VAGUE_QUANTITY, VERIFIABLE_RELATIONS, Relationship, SceneGraph, SceneObject
 
 NUMBER_WORDS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
@@ -68,6 +68,33 @@ def _to_int(tok) -> int | None:
     return NUMBER_WORDS.get(text)
 
 
+def spatial_scaffold_tokens(doc) -> set[int]:
+    """Recognize neutral 'is positioned/located ... left of ...' grammar only.
+
+    A linking predicate needs a copular/passive 'be' and an attached explicit
+    supported relation. Arbitrary actions, agents and ungrounded adjectives stay
+    semantic content; modifiers are never removed.
+    """
+    links = set()
+    for token in doc:
+        if token.lower_ not in {"positioned", "located", "placed", "situated"} or token.pos_ not in {"VERB", "ADJ"}:
+            continue
+        complement = token.head.lemma_ == "be" and token.dep_ in {"acomp", "attr", "oprd"}
+        passive = any(c.lemma_ == "be" and c.dep_ in {"aux", "auxpass", "cop"} for c in token.children)
+        if not (complement or passive) or any(c.dep_ == "agent" or c.lower_ == "by" for c in token.children):
+            continue
+        for i in range(token.sent.start, token.sent.end):
+            for words, kind in RELATION_PHRASES:
+                if kind not in VERIFIABLE_RELATIONS:
+                    continue
+                span = doc[i:i + len(words)]
+                if len(span) != len(words) or tuple(t.lower_ for t in span) != words:
+                    continue
+                if span.root.head.i == token.i or (complement and span.root.head.i == token.head.i):
+                    links.add(token.i)
+    return links
+
+
 class SceneExtractor:
     def __init__(self, nlp):
         self.nlp = nlp
@@ -75,14 +102,28 @@ class SceneExtractor:
     # ------------------------------------------------------------------ public
     def extract(self, prompt: str) -> SceneGraph:
         doc = self.nlp(prompt.strip())
-        graph = SceneGraph()
+        graph = SceneGraph(original_prompt=prompt)
+        self._spatial_scaffolds = spatial_scaffold_tokens(doc)
 
         self._check_negation(doc, graph)
+        for sent in doc.sents:
+            low = sent.text.lower()
+            if any(p in low for p in ("at least", "at most", "more than", "less than", "fewer than",
+                                       "between ", "approximately", "about ", "around ")):
+                graph.flag(f"Non-exact quantity or ambiguous qualifier: {sent.text}", clarify=True)
+        for tok in doc:
+            if tok.pos_ == "PRON" and tok.lower_ not in {"there"}:
+                graph.flag(f"Unresolved reference '{tok.text}'; repeat the object name", clarify=True)
+            if tok.lower_ in {"or", "either", "neither"}:
+                graph.flag(f"Alternative requirements in: {tok.sent.text}", clarify=True)
+            if tok.pos_ == "VERB" and tok.lemma_ != "be" and tok.i not in self._spatial_scaffolds:
+                graph.flag(f"Action not verified: {tok.text} ({tok.sent.text})")
+            if tok.dep_ == "advmod" and tok.lower_ not in POSITION_NOUNS:
+                graph.flag(f"Modifier not verified: {tok.text} ({tok.sent.text})")
         heads = self._object_heads(doc, graph)
-        removed: set[int] = set()
 
         for tok in heads:
-            obj = self._build_object(tok, len(graph.objects) + 1, graph, removed)
+            obj = self._build_object(tok, len(graph.objects) + 1, graph)
             if obj is not None:
                 graph.objects.append(obj)
                 self._head_to_obj[tok.i] = obj
@@ -95,17 +136,20 @@ class SceneExtractor:
 
     # --------------------------------------------------------------- internals
     def _check_negation(self, doc, graph: SceneGraph) -> None:
+        # Scope is deliberately conservative: do not turn any part of a negated
+        # sentence into a positive requirement. Ask for a supported restatement.
+        self._excluded: set[int] = set()
         for tok in doc:
             if tok.lower_ in NEGATIONS or tok.dep_ == "neg":
-                graph.warnings.append(
-                    f"negation '{tok.text}' detected; negation is not supported and was not enforced"
-                )
-                return
+                self._excluded.update(t.i for t in tok.sent)
+                graph.flag(f"Negation is unsupported: {tok.sent.text}", clarify=True)
 
     def _object_heads(self, doc, graph: SceneGraph) -> list:
         self._head_to_obj: dict[int, SceneObject] = {}
         heads = []
         for tok in doc:
+            if tok.i in self._excluded:
+                continue
             if tok.pos_ not in ("NOUN", "PROPN"):
                 continue
             # compound modifiers belong to their head noun ("traffic light")
@@ -114,6 +158,10 @@ class SceneExtractor:
             if tok.lower_ in POSITION_NOUNS:
                 continue                      # part of a relation phrase ("to the left of")
             if tok.lower_ in SCENE_NOUNS:
+                self._add_context(tok, graph)
+                continue
+            if (tok.lemma_.lower() in {"table", "desk", "shelf", "floor", "ground"}
+                    and tok.dep_ == "pobj" and tok.head.lower_ == "on"):
                 self._add_context(tok, graph)
                 continue
             heads.append(tok)
@@ -126,8 +174,9 @@ class SceneExtractor:
             text = f"{tok.head.lower_} {text}"
         if text not in graph.context:
             graph.context.append(text)
+            graph.flag(f"Context not verified: {text}")
 
-    def _build_object(self, tok, new_id: int, graph: SceneGraph, removed: set[int]) -> SceneObject | None:
+    def _build_object(self, tok, new_id: int, graph: SceneGraph) -> SceneObject | None:
         # "no dog" -> not an object we may require; flag it instead
         if any(c.dep_ == "det" and c.lower_ == "no" for c in tok.children):
             return None
@@ -141,6 +190,8 @@ class SceneExtractor:
         vague = False
 
         def add_attr(t):
+            if t.i in self._spatial_scaffolds:
+                return False
             w = t.lower_
             if w in VAGUE_QUANTITY:
                 return True
@@ -169,8 +220,15 @@ class SceneExtractor:
 
         colors = [a for a in attributes if a in COLORS]
         color = colors[0] if len(colors) == 1 else None
+        if color == "beige":
+            color = None  # Outside the CV color vocabulary; retain only as unverified.
         if len(colors) > 1:
             graph.warnings.append(f"'{name}' has several colours {colors}; colour left unconstrained")
+            graph.flag(f"Multiple colors for '{name}': {', '.join(colors)}", clarify=True)
+
+        for attr in attributes:
+            if attr not in COLORS or attr == "beige":
+                graph.flag(f"{name}: {attr} (unsupported attribute)")
 
         count = self._count(tok, name, vague, graph)
         if count is None:
@@ -181,13 +239,19 @@ class SceneExtractor:
 
     def _count(self, tok, name: str, vague: bool, graph: SceneGraph) -> int | None:
         for c in tok.children:
+            if c.dep_ == "nummod" and (_to_int(c) is None or len(list(c.subtree)) > 1):
+                graph.flag(f"Cannot normalize quantity '{' '.join(t.text for t in c.subtree)}' for '{name}'",
+                           clarify=True)
+                return None
             if c.dep_ in ("nummod", "det", "amod", "quantmod") and _to_int(c) is not None:
                 return _to_int(c)
         if vague or any(c.lower_ in VAGUE_QUANTITY for c in tok.children):
             graph.warnings.append(f"vague quantity for '{name}'; exact count not enforced")
+            graph.flag(f"Exact count of '{name}' is unspecified")
             return None
         if tok.tag_ in ("NNS", "NNPS"):
             graph.warnings.append(f"plural '{tok.text}' without an explicit number; count not enforced")
+            graph.flag(f"Exact count of '{name}' is unspecified")
             return None
         return 1
 
@@ -203,16 +267,17 @@ class SceneExtractor:
             length, rtype = match
             j = i + length
             first = doc[i]
+            if first.i in self._excluded:
+                i = j
+                continue
             if length == 1 and first.pos_ not in ("ADP", "ADV"):
                 i += 1
                 continue
 
-            subj = self._nearest(doc, before=i)
-            obj = self._nearest(doc, after=j)
+            subj, obj = self._bind_relation(doc, i, j)
             if subj is None or obj is None or subj.id == obj.id:
-                graph.warnings.append(
-                    f"relation '{doc[i:j].text}' could not be attached to two objects; ignored"
-                )
+                graph.flag(f"Cannot bind relation '{doc[i:j].text}' in: {first.sent.text}",
+                           clarify=rtype in VERIFIABLE_RELATIONS)
                 i = j
                 continue
 
@@ -222,11 +287,17 @@ class SceneExtractor:
                 start = i - 1
             text = doc[start:j].text.lower()
 
+            if self._ambiguous_endpoints(doc, subj, obj):
+                graph.flag(f"Ambiguous attachment of '{text}' in: {first.sent.text}", clarify=True)
+                i = j
+                continue
+            if rtype not in VERIFIABLE_RELATIONS:
+                graph.flag(f"Unsupported relation: {subj.name} {text} {obj.name}")
+
             graph.relationships.append(Relationship(
                 subject=subj.name, relation=text, object=obj.name, type=rtype,
                 subject_id=subj.id, object_id=obj.id,
             ))
-            self._flag_attachment_ambiguity(doc, subj, text, graph)
             i = j
 
     @staticmethod
@@ -237,20 +308,36 @@ class SceneExtractor:
                 return len(words), rtype
         return None
 
-    def _nearest(self, doc, before: int | None = None, after: int | None = None):
-        if before is not None:
-            cands = [(i, o) for i, o in self._head_to_obj.items() if i < before]
-            return max(cands)[1] if cands else None
-        cands = [(i, o) for i, o in self._head_to_obj.items() if i >= after]
-        return min(cands)[1] if cands else None
+    def _bind_relation(self, doc, start, end):
+        """Use dependency endpoints within one sentence; never guess across clauses."""
+        phrase = doc[start:end]
+        sent = doc[start].sent
+        # The reference object must be a direct complement of the relation phrase.
+        targets = [t for t in sent if t.i >= end and t.i in self._head_to_obj
+                   and t.head.i in range(start, end)
+                   and t.dep_ in {"pobj", "obj", "obl"}]
+        if len(targets) != 1:
+            return None, None
+        target = targets[0]
+        # Walk outward from the phrase root: noun attachment or predicate subject.
+        node = phrase.root.head
+        visited = set()
+        while node.i not in visited and sent.start <= node.i < sent.end:
+            visited.add(node.i)
+            if node.i in self._head_to_obj and node.i != target.i:
+                return self._head_to_obj[node.i], self._head_to_obj[target.i]
+            subjects = [t for t in node.children if t.dep_ in {"nsubj", "nsubjpass"}
+                        and t.i in self._head_to_obj and t.i != target.i]
+            # Fronted existential: "Left of a chair there is a ball".
+            if not subjects:
+                subjects = [t for t in node.children if t.dep_ == "attr"
+                            and t.i in self._head_to_obj and t.i != target.i]
+            if len(subjects) == 1:
+                return self._head_to_obj[subjects[0].i], self._head_to_obj[target.i]
+            node = node.head
+        return None, None
 
-    def _flag_attachment_ambiguity(self, doc, subj: SceneObject, rel_text: str, graph: SceneGraph) -> None:
-        for i, o in self._head_to_obj.items():
-            if o.id == subj.id:
-                siblings = [c for c in doc[i].conjuncts if c.i != i and c.i in self._head_to_obj]
-                if siblings:
-                    names = ", ".join(self._head_to_obj[c.i].name for c in siblings)
-                    graph.warnings.append(
-                        f"ambiguous attachment: '{rel_text}' was applied to '{subj.name}' only; "
-                        f"it may also apply to: {names}"
-                    )
+    def _ambiguous_endpoints(self, doc, subj, obj):
+        ids = {subj.id, obj.id}
+        return any(any(c.i in self._head_to_obj for c in doc[i].conjuncts if c.i != i)
+                   for i, o in self._head_to_obj.items() if o.id in ids)

@@ -8,6 +8,7 @@ from evaluation import make_review, run_ablation, summarize
 from modules.CV.evaluator import ImageEvaluator
 from modules.CV.output import Detection
 from modules.feedback.correction import build_correction
+from modules.feedback.correction import CorrectionPlan
 from modules.feedback.loop import run_variant
 from modules.NLP.parser import parse_prompt
 
@@ -44,11 +45,19 @@ def test_single_generation_variants():
     assert len(run("A").candidates) == len(run("B").candidates) == 1
 
 
-def test_full_system_corrects_and_stops_on_pass():
-    result = run("D")
-    assert len(result.candidates) == 2 and result.best.attempt == 2
-    assert result.candidates[1].prompt.startswith("exactly two separate apples")
-    assert result.candidates[1].prompt.endswith(result.candidates[0].prompt)
+def test_current_workflow_keeps_three_candidates_even_after_a_pass(monkeypatch):
+    # Isolate orchestration. This seed-encoded fixture deliberately demonstrates
+    # seed-driven improvement and is not evidence that Qwen improved an image.
+    def planner(original, scene, report, history, validator, progress=None, **kwargs):
+        text = [PROMPT, "A green bottle right of two red apples.",
+                "Red apples: two, left of one green bottle."][len(history)]
+        return CorrectionPlan(text, applied=[{"kind": "scene_graph"}],
+            audit={"executed_method": "transformer", "validated_prompt": text})
+    monkeypatch.setattr("modules.feedback.transformer.transformer_plan", planner)
+    result = run_variant("D", PROMPT, parse_prompt(PROMPT), fake_generate, evaluator(),
+                         prompt_validator=lambda text: [], full_workflow=True)
+    assert len(result.candidates) == 3 and result.best.attempt == 2
+    assert [c.seed for c in result.candidates] == [42, 43, 44]
 
 
 def test_selection_variant_never_rewrites():
@@ -60,7 +69,7 @@ def test_budget_is_three():
         def detect(self, image, names):
             return []
     result = run_variant("D", PROMPT, parse_prompt(PROMPT), fake_generate,
-                         ImageEvaluator(detector=Nothing(), use_clip=False))
+                         ImageEvaluator(detector=Nothing(), use_clip=False), full_workflow=True)
     assert [c.seed for c in result.candidates] == [42, 43, 44]
 
 
@@ -72,7 +81,8 @@ def test_evaluation_end_to_end(tmp_path):
     args = ["--split", "dev", "--out", str(tmp_path), "--limit", "8"]
     run_ablation.main(args, generate=fake_generate, evaluator=evaluator())
     lines = (tmp_path / "results.jsonl").read_text().splitlines()
-    assert len(lines) == 8 * 5
+    # Existing offline evaluator has three historical variants; GUI has one workflow.
+    assert len(lines) == 8 * 3
     run_ablation.main(args, generate=fake_generate, evaluator=evaluator())     # resume adds nothing
     assert len((tmp_path / "results.jsonl").read_text().splitlines()) == len(lines)
 
@@ -88,5 +98,5 @@ def test_evaluation_end_to_end(tmp_path):
         writer.writeheader()
         writer.writerows(rows)
     text = summarize.summarize(tmp_path)
-    assert "| D |" in text and "D minus C" in text and "Count MAE" in text
+    assert "| C |" in text and "C minus B" in text and "Count MAE" in text
     assert json.loads((tmp_path / "config.json").read_text())["split"] == "dev"

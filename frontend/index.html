@@ -3,93 +3,94 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Semantic-Guided Text-to-Image</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <meta name="color-scheme" content="dark">
+  <title>Semantic Image Studio</title>
+  <link rel="stylesheet" href="/static/style.css?v=three-image-qwen-v4">
+  <script src="/static/script.js?v=three-image-qwen-v4" defer></script>
 </head>
 <body>
   <div class="app">
-    <header class="header">
-      <h1>Semantic-Guided Text-to-Image</h1>
-      <p class="subtitle">SDXL · Stable Diffusion XL Base 1.0</p>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Semantic Image Studio home"><span class="brand-mark">SG</span><span>Semantic Image Studio<small>Language, images, and visual evidence</small></span></a>
+      <span id="connection" class="connection" role="status">Checking backend</span>
     </header>
-
-    <main class="main">
-      <section class="panel">
-        <form id="generate-form">
-          <div class="field">
-            <label for="prompt">Prompt</label>
-            <textarea id="prompt" rows="4" required
-              placeholder="Describe the image you want to generate…">A cinematic photograph of a futuristic city at sunset, highly detailed architecture, realistic lighting, atmospheric perspective, 4K photography.</textarea>
+    <main>
+      <div class="workspace">
+        <aside class="panel composer">
+          <p class="eyebrow">CREATE A SCENE</p>
+          <h1>Your words.<br>A scene you can inspect.</h1>
+          <p class="muted intro">Describe everyday objects in English. Specify counts, basic colors, and left / right / above / below relations.</p>
+          <form id="generate-form">
+            <fieldset id="generation-inputs">
+              <label for="prompt">Image description</label>
+              <textarea id="prompt" rows="6" required placeholder="Two red apples to the left of a green bottle on a wooden table."></textarea>
+              <p class="hint">Your original requirements stay unchanged throughout the run.</p>
+              <details class="settings">
+                <summary>Generation settings</summary>
+                <label for="negative-prompt">Negative prompt</label>
+                <textarea id="negative-prompt" rows="2">blurry, low quality, distorted, watermark</textarea>
+                <div class="grid-2">
+                  <div><label for="steps">Steps</label><input type="number" id="steps" value="30" min="1" max="100" required></div>
+                  <div><label for="guidance">Guidance</label><input type="number" id="guidance" value="7.5" min="1" max="20" step="0.5" required></div>
+                </div>
+                <label for="seed">Base seed (then +1, +2)</label>
+                <div class="seed-row"><input type="number" id="seed" value="42" min="0" max="4294967295" required><button type="button" id="random-seed" class="button secondary" aria-label="Choose a random seed">Random</button></div>
+                <div class="grid-2">
+                  <div><label for="width">Width</label><input type="number" id="width" value="1024" min="512" max="1024" step="8" required></div>
+                  <div><label for="height">Height</label><input type="number" id="height" value="1024" min="512" max="1024" step="8" required></div>
+                </div>
+                <p class="hint">Smaller images use less GPU memory. Both native SDXL token limits are checked before generation.</p>
+              </details>
+              <button type="submit" id="generate-btn" class="button primary">Generate &amp; Verify <span aria-hidden="true">→</span></button>
+            </fieldset>
+          </form>
+          <p class="hint footer-note">Three images per run, refined with Qwen and visual verification. Uncertain evidence stays UNKNOWN.</p>
+        </aside>
+        <section class="panel canvas" aria-label="Pipeline progress and selected image">
+          <div class="section-heading"><div><p class="eyebrow">THE PIPELINE</p><h2>From description to evidence</h2></div><span id="run-state" class="badge neutral">Ready</span></div>
+          <ol class="pipeline" aria-label="AI pipeline stages">
+            <li data-stage="nlp"><span>01</span><strong>NLP</strong><small>Scene graph</small></li>
+            <li data-stage="generation"><span>02</span><strong>Generate</strong><small>SDXL</small></li>
+            <li data-stage="verification"><span>03</span><strong>Verify</strong><small>Visual evidence</small></li>
+            <li data-stage="correction"><span>04</span><strong>Correct</strong><small>Confirmed failures</small></li>
+          </ol>
+          <div id="loading" class="progress-area hidden" role="status" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span><p id="progress-message"></p>
+            <progress id="step-progress" class="hidden" aria-label="Current SDXL generation steps"></progress>
           </div>
-
-          <div class="field">
-            <label for="negative-prompt">Negative prompt</label>
-            <textarea id="negative-prompt" rows="2"
-              placeholder="What to avoid…">blurry, low quality, distorted, watermark</textarea>
+          <div id="error" class="notice error hidden" role="alert"><p id="error-message"></p><button id="reconnect-btn" class="button secondary hidden" type="button">Reconnect to this run</button></div>
+          <div class="preview-heading"><span id="preview-label" class="muted">Selected output</span><div class="segmented" role="group" aria-label="Image display mode"><button type="button" id="view-original" aria-pressed="true">Original</button><button type="button" id="view-overlay" aria-pressed="false" disabled>Detections</button></div></div>
+          <div id="placeholder" class="empty-state"><span class="empty-mark" aria-hidden="true">⌑</span><h3>Your scene starts here</h3><p>Generate a scene to inspect its images, semantic requirements, and visual evidence.</p></div>
+          <div id="result" class="hidden">
+            <div id="hero-media"></div>
+            <div class="preview-footer"><p id="metadata" class="muted"></p><a id="download-image" class="button secondary" download>Download image</a></div>
           </div>
-
-          <div class="grid-2">
-            <div class="field">
-              <label for="steps">Inference steps</label>
-              <input type="number" id="steps" value="30" min="1" max="100">
-            </div>
-            <div class="field">
-              <label for="guidance">Guidance scale</label>
-              <input type="number" id="guidance" value="7.5" step="0.5" min="1" max="20">
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="seed">Seed</label>
-            <div class="seed-row">
-              <input type="number" id="seed" value="42" min="0">
-              <button type="button" id="random-seed" class="btn-secondary" title="Randomise seed">🎲</button>
-            </div>
-          </div>
-
-          <button type="submit" id="generate-btn" class="btn-primary">Generate &amp; Verify</button>
-          <button type="button" id="direct-btn" class="btn-secondary btn-wide">Generate only (baseline)</button>
-        </form>
-      </section>
-
-      <section class="panel result-panel">
-        <div id="loading" class="hidden">
-          <div class="spinner"></div>
-          <p>Generating your image…</p>
-        </div>
-
-        <div id="error" class="hidden error-box"></div>
-
-        <div id="result" class="hidden">
-          <img id="generated-image" alt="Generated image">
-          <p id="metadata" class="metadata"></p>
-        </div>
-
-        <div id="placeholder" class="placeholder">
-          <p>Your generated image will appear here.</p>
-        </div>
-      </section>
-    </main>
-
-    <section id="report" class="panel report hidden">
-      <h2>NLP analysis</h2>
-      <p id="nlp-summary"></p>
-      <p class="metadata" id="prompts"></p>
-
-      <h2>Verification report</h2>
-      <p id="score"></p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Requirement</th><th>Observed</th><th>Status</th></tr></thead>
-          <tbody id="checks"></tbody>
-        </table>
+          <p id="run-summary" class="hint"></p>
+        </section>
       </div>
-      <p class="metadata" id="notes"></p>
-
-      <h2>Attempts</h2>
-      <div id="attempts" class="attempts"></div>
-    </section>
+      <section id="comparison-section" class="section hidden" aria-labelledby="comparison-title">
+        <div class="section-heading"><div><p class="eyebrow">VISUAL COMPARISON</p><h2 id="comparison-title">Every generation, side by side</h2><p class="muted">The selected best image is outlined. Scroll horizontally on smaller screens.</p></div><button id="download-report" class="button secondary" type="button">Download run report</button></div>
+        <div id="attempts" class="attempts"></div>
+      </section>
+      <div id="analysis" class="analysis-grid hidden">
+        <section id="scene-section" class="panel hidden" aria-labelledby="scene-title">
+          <p class="eyebrow">LANGUAGE UNDERSTANDING</p><h2 id="scene-title">Scene requirements</h2>
+          <div id="graph-objects" class="graph-objects"></div>
+          <div id="graph-relations" class="graph-relations"></div>
+          <div id="graph-notes" class="notes"></div>
+          <details><summary>Original and processed prompts</summary><div id="prompt-details"></div></details>
+        </section>
+        <section id="report" class="panel hidden" aria-labelledby="report-title">
+          <p class="eyebrow">SELECTED IMAGE</p><h2 id="report-title">Semantic verification</h2>
+          <div id="score"></div>
+          <p class="hint">Adherence measures supported constraint checks, not image quality. UNKNOWN is not a pass. CLIP is a text-image similarity tie-break only.</p>
+          <div id="checks"></div><div id="notes" class="notes"></div>
+          <details><summary>Why this image was selected</summary><p id="selection-reason" class="detail-text"></p></details>
+        </section>
+      </div>
+      <section id="run-details" class="section hidden"><details><summary>Run configuration and complete response</summary><div id="config-summary"></div><pre id="run-json"></pre></details></section>
+    </main>
+    <footer class="page-footer"><span>Semantic Image Studio</span><span>Pretrained models · Immutable requirements · Inspectable feedback</span></footer>
   </div>
-  <script src="/static/script.js"></script>
 </body>
 </html>

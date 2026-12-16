@@ -27,8 +27,7 @@ COLOR_SYNONYMS: dict[str, set[str]] = {
 ACHROMATIC = {"black", "white", "gray"}
 
 CROP_MARGIN = 0.2       # drop 20% of the box on every side
-PASS_SHARE = 0.30       # requested colour covers >= 30% of the crop -> pass
-DOMINANT_PASS = 0.20    # ... or it is the dominant colour with >= 20%
+PASS_SHARE = 0.30       # dominant requested color, with at least a 10-point lead
 FAIL_SHARE = 0.10       # requested colour < 10% ...
 FAIL_DOMINANT = 0.35    # ... and another colour clearly dominates (>= 35%) -> fail
 
@@ -74,9 +73,13 @@ def classify_pixels(hsv: np.ndarray) -> np.ndarray:
 def color_shares(image: Image.Image, box: tuple) -> dict[str, float]:
     """Share of each basic colour inside the centre crop of box, largest first."""
     x0, y0, x1, y1 = box
+    x0, y0 = max(0, x0), max(0, y0)
+    x1, y1 = min(image.width, x1), min(image.height, y1)
+    if x1 <= x0 or y1 <= y0:
+        return {}
     dx, dy = (x1 - x0) * CROP_MARGIN, (y1 - y0) * CROP_MARGIN
     crop = image.convert("RGB").crop((int(x0 + dx), int(y0 + dy), int(x1 - dx), int(y1 - dy)))
-    if crop.width < 2 or crop.height < 2:
+    if crop.width < 8 or crop.height < 8:
         return {}
     crop.thumbnail((128, 128))                     # speed; colour shares barely change
     names = classify_pixels(np.asarray(crop.convert("HSV")))
@@ -96,7 +99,9 @@ def check_color(image: Image.Image, box: tuple, requested: str) -> ColorResult:
         return ColorResult(UNKNOWN, dominant, 0.0, shares)
 
     share = sum(shares.get(c, 0.0) for c in accepted)
-    if share >= PASS_SHARE or (dominant in accepted and share >= DOMINANT_PASS):
+    competing = max((s for c, s in shares.items() if c not in accepted), default=0.)
+    # A small matching patch on a differently colored object is not sufficient.
+    if dominant in accepted and share >= PASS_SHARE and share - competing >= 0.10:
         status = PASS
     elif share < FAIL_SHARE and dominant not in accepted and dominant_share >= FAIL_DOMINANT:
         status = FAIL

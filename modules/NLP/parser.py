@@ -30,31 +30,38 @@ class SemanticParser:
             raise RuntimeError(
                 f"spaCy model '{model}' is missing. Run: python -m spacy download {model}"
             ) from exc
-        self.extractor = SceneExtractor(self.nlp)
 
     def parse_graph(self, prompt: str) -> SceneGraph:
-        prompt = " ".join(prompt.split())
-        if not prompt:
+        if not prompt.strip():
             raise ValueError("prompt is empty")
 
-        graph = self.extractor.extract(prompt)
+        # Each request owns extraction state; the shared spaCy parser is read-only.
+        graph = SceneExtractor(self.nlp).extract(prompt)
+        graph.refined_prompt = prompt
+        graph.validation_errors = validate(graph.to_dict(), prompt)
+        if graph.validation_errors:
+            graph.needs_clarification = True
+            return graph
+        if graph.needs_clarification or graph.unverified_requirements:
+            return graph
+
         rendered = render(graph)
 
         # Never lose user intent: if the controlled rendering drops any content word
         # (e.g. an unsupported verb or adjective), fall back to the user's own text.
         graph.refined_prompt = rendered
-        ambiguous = any(w.startswith("ambiguous attachment") for w in graph.warnings)
-        if not rendered or ambiguous or self._missing_content(prompt, rendered) \
+        if not rendered or self._missing_content(prompt, rendered) \
                 or not self._same_order(graph, rendered):
             if rendered:
                 graph.warnings.append(
                     "controlled rendering could drop or reorder details; "
                     "refined_prompt kept as the original text"
                 )
-            graph.refined_prompt = self._clean(prompt)
+            graph.refined_prompt = prompt
 
         errors = validate(graph.to_dict(), prompt)
         if errors:
+            graph.validation_errors = errors
             graph.warnings.extend(f"validation: {e}" for e in errors)
             graph.needs_clarification = True
         return graph
