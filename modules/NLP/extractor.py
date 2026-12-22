@@ -23,9 +23,16 @@ POSITION_NOUNS = {
 SCENE_NOUNS = {
     "photograph", "photo", "photography", "picture", "image", "render", "shot", "scene", "view",
     "sunset", "sunrise", "night", "day", "morning", "evening", "afternoon", "dusk", "dawn",
-    "lighting",
+    "lighting", "shadow", "shadows", "texture", "detail", "details", "style", "background",
 }
-STOP_NOUNS = POSITION_NOUNS | SCENE_NOUNS
+STYLE_ADJECTIVES = {
+    "realistic", "photorealistic", "cinematic", "detailed", "dramatic", "soft", "sharp",
+    "painterly", "vivid", "minimal", "surreal", "natural",
+}
+COLLECTIVE_REFERENCES = {
+    "object", "objects", "thing", "things", "item", "items", "everything", "all",
+}
+STOP_NOUNS = POSITION_NOUNS | SCENE_NOUNS | COLLECTIVE_REFERENCES
 
 # (words, canonical type) - longest first so "on top of" wins over "on".
 RELATION_PHRASES: list[tuple[tuple[str, ...], str]] = sorted(
@@ -124,9 +131,25 @@ class SceneExtractor:
 
         for tok in heads:
             obj = self._build_object(tok, len(graph.objects) + 1, graph)
-            if obj is not None:
-                graph.objects.append(obj)
-                self._head_to_obj[tok.i] = obj
+            if obj is None:
+                continue
+            definite = any(c.dep_ == "det" and c.lower_ in {"the", "this", "that", "these", "those"}
+                           for c in tok.children)
+            repeated = next((existing for existing in graph.objects
+                             if existing.name == obj.name
+                             and (existing.color is None or obj.color is None or existing.color == obj.color)), None)
+            if definite and repeated is not None:
+                if repeated.count is None or obj.count is None:
+                    repeated.count = None
+                elif obj.count != repeated.count:
+                    repeated.count = max(repeated.count, obj.count)
+                repeated.attributes = list(dict.fromkeys(repeated.attributes + obj.attributes))
+                repeated.surface = repeated.surface or obj.surface
+                self._head_to_obj[tok.i] = repeated
+                continue
+            obj.id = len(graph.objects) + 1
+            graph.objects.append(obj)
+            self._head_to_obj[tok.i] = obj
 
         self._extract_relations(doc, graph)
         if not graph.objects:
@@ -157,8 +180,13 @@ class SceneExtractor:
                 continue
             if tok.lower_ in POSITION_NOUNS:
                 continue                      # part of a relation phrase ("to the left of")
-            if tok.lower_ in SCENE_NOUNS:
-                self._add_context(tok, graph)
+            if tok.lower_ in SCENE_NOUNS or tok.lower_ in COLLECTIVE_REFERENCES:
+                if tok.lower_ in COLLECTIVE_REFERENCES:
+                    phrase = "all objects" if tok.sent.text.lower().find("all objects") >= 0 else tok.lower_
+                    if phrase not in graph.context:
+                        graph.context.append(phrase)
+                else:
+                    self._add_context(tok, graph)
                 continue
             if (tok.lemma_.lower() in {"table", "desk", "shelf", "floor", "ground"}
                     and tok.dep_ == "pobj" and tok.head.lower_ == "on"):

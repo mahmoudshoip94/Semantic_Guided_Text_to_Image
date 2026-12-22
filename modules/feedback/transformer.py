@@ -47,6 +47,7 @@ OPTIMIZATION_EXAMPLES = (
 
 def _compact_input(prompt, scene, report, history):
     objects = []
+    seen_object_groups = set()
     for obj in scene["objects"]:
         item = {"id": obj["id"], "name": obj["name"], "count": obj.get("count")}
         if obj.get("color"):
@@ -54,12 +55,16 @@ def _compact_input(prompt, scene, report, history):
         attrs = [a for a in obj.get("attributes", []) if a != obj.get("color")]
         if attrs:
             item["attributes"] = attrs
-        objects.append(item)
+        key = (item["name"], item["count"], tuple(item.get("attributes", [])), item.get("color"))
+        if key not in seen_object_groups:
+            seen_object_groups.add(key)
+            objects.append(item)
     graph = {"objects": objects}
     if scene.get("relationships"):
-        graph["relations"] = [[r["subject_id"], r["type"], r["object_id"]] for r in scene["relationships"]]
+        graph["relations"] = list(dict.fromkeys((r["subject_id"], r["type"], r["object_id"])
+                                                for r in scene["relationships"]))
     if scene.get("context"):
-        graph["context"] = scene["context"]
+        graph["context"] = list(dict.fromkeys(scene["context"]))
     previous = []
     for entry in history:
         correction = entry.get("correction") or {}
@@ -71,10 +76,16 @@ def _compact_input(prompt, scene, report, history):
         previous.append({"strategy": " ".join(words[:12]) + ("..." if len(words) > 12 else ""),
                          "improvements": len(changes.get("improvements", [])),
                          "regressions": len(changes.get("regressions", []))})
+    def unique(items):
+        return list(dict.fromkeys(items))
+    failed = unique([c.to_dict()["requirement"] for c in report.checks if c.status == "fail"] if report else [])
+    failed_rows = [c.to_dict() for c in report.checks if c.status == "fail"] if report else []
+    failed_rows = [row for i, row in enumerate(failed_rows)
+                   if row["requirement"] not in [r["requirement"] for r in failed_rows[:i]]]
     return {"original": prompt, "scene": graph,
-            "failed": [c.to_dict() for c in report.checks if c.status == "fail"] if report else [],
-            "passed": [c.requirement for c in report.checks if c.status == "pass"] if report else [],
-            "unknown": [c.requirement for c in report.checks if c.status == "unknown"] if report else [],
+            "failed": failed_rows,
+            "passed": unique([c.requirement for c in report.checks if c.status == "pass"] if report else []),
+            "unknown": unique([c.requirement for c in report.checks if c.status == "unknown"] if report else []),
             "previous_strategies": previous[-2:],
             "unsuccessful_prompts": [h["prompt"] for h in history
                 if any(c.get("status") == "fail" for c in h.get("constraints", []))]}
@@ -87,21 +98,27 @@ def _prompt_request(payload):
     objects = {obj["id"]: obj for obj in graph["objects"]}
     lines = ["Task: " + payload["task"], "Immutable original scene: " + payload["original"],
              "Required object groups:"]
-    for obj in graph["objects"]:
-        lines.append("- " + _label(obj, count=True))
-    lines += [f"Required relation: {_label(objects[s], count=True)} {kind.replace('_', ' ')} {_label(objects[o], count=True)}"
-              for s, kind, o in graph.get("relations", [])]
-    lines += ["Context: " + text for text in graph.get("context", [])]
+    object_lines = list(dict.fromkeys("- " + _label(obj, count=True) for obj in graph["objects"]))
+    lines += object_lines
+    relation_lines = list(dict.fromkeys(
+        f"Required relation: {_label(objects[s], count=True)} {kind.replace('_', ' ')} {_label(objects[o], count=True)}"
+        for s, kind, o in graph.get("relations", [])
+    ))
+    lines += relation_lines
+    lines += list(dict.fromkeys("Context: " + text for text in graph.get("context", [])))
     lines.append("Confirmed visual failures (required versus actually detected):")
-    lines += [f"- Required: {c['requirement']}. Detected: {c['observed']}" for c in payload["failed"]]
+    failed_lines = list(dict.fromkeys(
+        f"- Required: {c['requirement']}. Detected: {c['observed']}" for c in payload["failed"]
+    ))
+    lines += failed_lines
     if not payload["failed"]:
         lines.append("- None. Clarify the original scene without inventing requirements.")
     for kind in ("passed", "unknown"):
-        lines += [f"Preserve {kind} requirement: {text}" for text in payload[kind]]
+        lines += list(dict.fromkeys(f"Preserve {kind} requirement: {text}" for text in payload[kind]))
     if payload.get("previous_prompt"):
         lines.append("Previous generation prompt: " + payload["previous_prompt"])
-    lines += ["Previously unsuccessful prompt: " + text for text in payload["unsuccessful_prompts"]]
-    lines += ["Already attempted prompt: " + text for text in payload.get("previously_attempted_prompts", [])]
+    lines += list(dict.fromkeys("Previously unsuccessful prompt: " + text for text in payload["unsuccessful_prompts"]))
+    lines += list(dict.fromkeys("Already attempted prompt: " + text for text in payload.get("previously_attempted_prompts", [])))
     if payload.get("retry_instruction"):
         lines.append(payload["retry_instruction"])
         if payload.get("rejected_prompt"):

@@ -17,6 +17,7 @@ Bare plurals or vague quantities have count null. Extract EVERY object group onc
 Fill relationships with entries having ONLY subject_id, object_id, type.
 X left of Y means subject_id=X, type=left_of, object_id=Y; never reverse them.
 Types: left_of, right_of, above, below, next_to, near, in_front_of, behind, on, in.
+Never use phrases or underscores such as to_the_left_of in type. Use exactly left_of or right_of.
 All endpoint ids MUST exist in objects. No relation mentioned means relationships=[].
 Put setting, actions and support surfaces such as an uncounted wooden table in context
 as strings; keep explicitly counted/colored objects and spatial endpoints in objects.
@@ -30,6 +31,8 @@ UNDERSTANDING_EXAMPLES = (
     {"role": "assistant", "content": '{"objects":[{"id":1,"name":"cat","count":2,"color":"black","attributes":["black"]},{"id":2,"name":"box","count":1,"color":"white","attributes":["white"]}],"relationships":[{"subject_id":1,"object_id":2,"type":"above"}],"context":[]}'},
     {"role": "user", "content": '{"scene_text":"A yellow kite."}'},
     {"role": "assistant", "content": '{"objects":[{"id":1,"name":"kite","count":1,"color":"yellow","attributes":["yellow"]}],"relationships":[],"context":[]}'},
+    {"role": "user", "content": '{"scene_text":"A red box is left of two blue balls. The blue balls are above a green cup. A yellow chair is right of the green cup."}'},
+    {"role": "assistant", "content": '{"objects":[{"id":1,"name":"box","count":1,"color":"red","attributes":["red"]},{"id":2,"name":"ball","count":2,"color":"blue","attributes":["blue"]},{"id":3,"name":"cup","count":1,"color":"green","attributes":["green"]},{"id":4,"name":"chair","count":1,"color":"yellow","attributes":["yellow"]}],"relationships":[{"subject_id":1,"object_id":2,"type":"left_of"},{"subject_id":2,"object_id":3,"type":"above"},{"subject_id":4,"object_id":3,"type":"right_of"}],"context":[]}'},
 )
 
 
@@ -141,6 +144,90 @@ def _verify_grounded_facts(scene, prompt):
 def normalize_graph(data, prompt):
     if not isinstance(data, dict) or not {"objects", "relationships", "context"} <= data.keys():
         raise ValueError("Qwen must return objects, relationships and context")
+
+    # Support surfaces belong in context, not in the countable object inventory.
+    # This repairs well-formed model outputs without weakening object, endpoint,
+    # or relationship validation for genuine scene objects.
+    support_names = {"table", "desk", "shelf", "floor", "ground"}
+    collective_names = {"object", "objects", "thing", "things", "item", "items", "everything", "all"}
+    style_names = {"shadow", "shadows", "lighting", "texture", "detail", "details", "style", "background"}
+    style_adjectives = {"realistic", "photorealistic", "cinematic", "detailed", "dramatic", "soft", "sharp", "painterly", "vivid", "minimal", "surreal", "natural"}
+    support_context = []
+    collective_style = re.search(r"\ball\s+(?:the\s+)?objects?\b[^.]*", prompt, re.I)
+    if collective_style:
+        support_context.append(collective_style.group(0).strip())
+    style_phrase = re.search(r"\b(?:realistic|photorealistic|cinematic|detailed|dramatic|soft|sharp|painterly|vivid|minimal|surreal|natural)\s+(?:shadow|shadows|lighting|texture|details?|style)\b", prompt, re.I)
+    if style_phrase:
+        support_context.append(style_phrase.group(0).strip())
+    doc = _normalizer()(prompt)
+    for token in doc:
+        if token.pos_ not in {"NOUN", "PROPN"} or _noun_lemma(token) not in support_names:
+            continue
+        if token.dep_ == "pobj" and token.head.lower_ in {"on", "in", "under", "over", "above", "beside", "behind", "near", "at"}:
+            words = [c.lower_ for c in token.lefts if c.dep_ in {"amod", "compound"}]
+            words.append(_noun_lemma(token))
+            support_context.append(f"{token.head.lower_} {' '.join(words)}")
+    data = deepcopy(data)
+    surface_ids = set()
+    filtered_objects = []
+    for obj in data["objects"]:
+        name_words = str(obj.get("name", "")).strip().lower().split()
+        name = name_words[-1] if name_words else ""
+        if name in support_names:
+            surface_ids.add(obj["id"])
+            continue
+        if name in collective_names or name in style_names:
+            surface_ids.add(obj["id"])
+            attrs = [a for a in obj.get("attributes", []) if str(a).lower() in style_adjectives]
+            if name in style_names:
+                support_context.append(" ".join(attrs + [name]).strip())
+            elif re.search(r"\ball\s+(?:the\s+)?objects?\b", prompt, re.I):
+                support_context.append("all objects")
+            continue
+        filtered_objects.append(obj)
+    data["objects"] = filtered_objects
+    data["relationships"] = [rel for rel in data["relationships"]
+                             if rel.get("subject_id") not in surface_ids
+                             and rel.get("object_id") not in surface_ids]
+    data["context"] = list(dict.fromkeys([*data["context"], *support_context]))
+
+    definite_names = set()
+    qwen_doc = _normalizer()(prompt)
+    for token in qwen_doc:
+        if token.pos_ not in {"NOUN", "PROPN"}:
+            continue
+        if any(c.dep_ == "det" and c.lower_ in {"the", "this", "that", "these", "those"}
+               for c in token.children):
+            compounds = [_noun_lemma(c) for c in token.lefts if c.dep_ == "compound" and c.lower_ not in COLORS]
+            definite_names.add(" ".join(compounds + [_noun_lemma(token)]))
+
+    merged_objects = []
+    id_map = {}
+    for obj in data["objects"]:
+        name = str(obj.get("name", "")).strip().lower()
+        color = obj.get("color")
+        repeated = next((kept for kept in merged_objects
+                         if kept["name"] == name
+                         and (kept.get("color") is None or color is None or kept.get("color") == color)
+                         and (name in definite_names or kept.get("_explicit_duplicate") is True)), None)
+        if repeated is not None:
+            counts = [n for n in (repeated.get("count"), obj.get("count")) if type(n) is int]
+            repeated["count"] = max(counts) if counts else None
+            repeated["attributes"] = list(dict.fromkeys(repeated.get("attributes", []) + obj.get("attributes", [])))
+            if repeated.get("color") is None and color is not None:
+                repeated["color"] = color
+            id_map[obj["id"]] = repeated["id"]
+            obj["_explicit_duplicate"] = True
+        else:
+            copied = deepcopy(obj)
+            copied["_explicit_duplicate"] = name in definite_names
+            merged_objects.append(copied)
+            id_map[obj["id"]] = copied["id"]
+    data["objects"] = [{k: v for k, v in obj.items() if k != "_explicit_duplicate"} for obj in merged_objects]
+    data["relationships"] = [dict(rel, subject_id=id_map.get(rel["subject_id"], rel["subject_id"]),
+                                   object_id=id_map.get(rel["object_id"], rel["object_id"]))
+                             for rel in data["relationships"]]
+
     allowed = {"objects", "relationships", "context", "needs_clarification", "clarification_reasons"}
     if data.keys() - allowed:
         raise ValueError("Unknown Scene Graph fields")
@@ -161,7 +248,7 @@ def normalize_graph(data, prompt):
         obj = deepcopy(item)
         if not isinstance(obj["name"], str) or not isinstance(obj["attributes"], list) or not all(isinstance(a, str) for a in obj["attributes"]):
             raise ValueError("Object name and attributes must be text")
-        obj["name"] = obj["name"].strip().lower()
+        obj["name"] = obj["name"].strip().lower().replace("_", " ")
         obj["attributes"] = list(dict.fromkeys(a.strip().lower() for a in obj["attributes"]))
         words = obj["name"].split()
         if len(words) > 1 and words[0] in COLORS:
@@ -189,6 +276,9 @@ def normalize_graph(data, prompt):
         s, o, kind = rel["subject_id"], rel["object_id"], rel["type"]
         if type(s) is not int or type(o) is not int or s not in by_id or o not in by_id or not isinstance(kind, str):
             raise ValueError("Invalid relationship endpoints or type")
+        kind = {"to_the_left_of": "left_of", "to_the_right_of": "right_of",
+                "left": "left_of", "right": "right_of",
+                "left_of": "left_of", "right_of": "right_of"}.get(kind.lower().strip().replace(" ", "_"), kind.lower().strip().replace(" ", "_"))
         text = {"left_of": "to the left of", "right_of": "to the right of"}.get(kind, kind.replace("_", " "))
         graph.relationships.append(Relationship(by_id[s].name, text, by_id[o].name, kind, s, o))
     scene = graph.to_dict()

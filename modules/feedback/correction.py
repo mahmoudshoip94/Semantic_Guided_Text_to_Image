@@ -93,7 +93,9 @@ def plan_correction(original_prompt, scene, failed_checks, validate_prompt=None)
         if not hint:
             plan.skipped.append(f"No intent-preserving correction available: {check.requirement}")
             continue
-        if hint in hints:
+        hint = " ".join(str(hint).split())
+        normalized_hint = " ".join(str(hint).lower().replace(" ", " ").split())
+        if normalized_hint in {" ".join(h.lower().split()) for h in hints}:
             continue
         candidate = original_prompt + (" " if original_prompt.rstrip().endswith((".", "!", "?")) else ". ") + "; ".join(hints + [hint]) + "."
         try:
