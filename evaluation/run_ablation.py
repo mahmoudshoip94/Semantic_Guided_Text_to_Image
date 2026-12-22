@@ -56,11 +56,11 @@ class TimedEvaluator:
         return report
 
 
-def sdxl_generator(steps, guidance, size):
+def flux_generator(steps, guidance, size):
     from backend.generator import OUTPUT_DIR, generate_image
 
     def generate(prompt, seed):
-        info = generate_image(prompt, None, steps, guidance, seed, size, size)
+        info = generate_image(prompt, steps, guidance, seed, size, size)
         path = Path(OUTPUT_DIR) / info["filename"]
         with Image.open(path) as stored:
             image = stored.convert("RGB")
@@ -79,9 +79,9 @@ def main(argv=None, generate=None, evaluator=None, prompt_validator=None):
     ap.add_argument("--split", default="test", choices=["dev", "test"])
     ap.add_argument("--out", required=True)
     ap.add_argument("--variants", nargs="+", default=list(EVALUATION_VARIANTS), choices=list(EVALUATION_VARIANTS))
-    ap.add_argument("--steps", type=int, default=30)
-    ap.add_argument("--guidance", type=float, default=7.5)
-    ap.add_argument("--size", type=int, default=1024)
+    ap.add_argument("--steps", type=int, default=4)
+    ap.add_argument("--guidance", type=float, choices=[1.0], default=1.0)
+    ap.add_argument("--size", type=int, default=768)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--limit", type=int, help="only the first N prompts (quick pilot)")
     args = ap.parse_args(argv)
@@ -89,7 +89,10 @@ def main(argv=None, generate=None, evaluator=None, prompt_validator=None):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     config = {k: getattr(args, k) for k in ("split", "steps", "guidance", "size", "seed")}
-    config["evaluation_protocol"] = "sequential-seed-qwen-v2"
+    config["evaluation_protocol"] = "sequential-seed-flux-nf4-v1"
+    if generate is None:
+        from backend.model import MODEL_ID, REVISION
+        config.update(model_id=MODEL_ID, model_revision=REVISION, quantization="NF4")
     config_file = out / "config.json"
     if config_file.exists() and json.loads(config_file.read_text()) != config:
         raise SystemExit(f"{out} was created with other settings; use a new --out folder")
@@ -104,7 +107,7 @@ def main(argv=None, generate=None, evaluator=None, prompt_validator=None):
             item = json.loads(line)
             done.add((item["id"], item["variant"]))
 
-    cached = CachedGenerator(generate or sdxl_generator(args.steps, args.guidance, args.size), out / "images")
+    cached = CachedGenerator(generate or flux_generator(args.steps, args.guidance, args.size), out / "images")
     timed = TimedEvaluator(evaluator or web_evaluator())
     if generate is None and prompt_validator is None:
         from backend.generator import validate_prompt

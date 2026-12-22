@@ -29,7 +29,7 @@ def main():
     from backend import main as api,jobs,generator,pipeline
     from modules.feedback.transformer import _engine
     from PIL import Image
-    trace={"pid":os.getpid(),"sdxl_calls":[],"cv_calls":[],"requests":[]}
+    trace={"pid":os.getpid(),"flux_calls":[],"cv_calls":[],"requests":[]}
     original_submit=api.submit;original_load=generator.load_pipeline
     original_evaluate=pipeline._Evaluator.evaluate
     def persist():save('e2e-trace.json',trace)
@@ -44,10 +44,10 @@ def main():
         if kind not in installed:
             original_call=kind.__call__
             def call(self,*args,**kwargs):
-                entry={k:kwargs.get(k) for k in ('prompt','negative_prompt','num_inference_steps','guidance_scale','width','height')}
+                entry={k:kwargs.get(k) for k in ('prompt','num_inference_steps','guidance_scale','width','height')}
                 entry.update(seed=kwargs['generator'].initial_seed(),generator_device=str(kwargs['generator'].device),
                              pipeline_identity=id(self),scheduler=type(self.scheduler).__name__,started=time.time())
-                trace['sdxl_calls'].append(entry);persist()
+                trace['flux_calls'].append(entry);persist()
                 try:
                     result=original_call(self,*args,**kwargs);entry['status']='completed';return result
                 except Exception as exc:entry.update(status='failed',error=str(exc));raise
@@ -88,7 +88,7 @@ def main():
                         control={"prompt":attempts[0]['prompt'],"seed":attempts[1]['seed'],"comparison_attempt":2}
                         save('control-result.json',control)
                         try:
-                            info=generator.generate_image(control['prompt'],config['negative_prompt'],config['steps'],config['guidance_scale'],control['seed'],config['width'],config['height'])
+                            info=generator.generate_image(control['prompt'],config['steps'],config['guidance_scale'],control['seed'],config['width'],config['height'])
                             with Image.open(Path(generator.OUTPUT_DIR)/info['filename']) as stored:image=stored.convert('RGB')
                             report=pipeline._evaluator.evaluate(image,deepcopy(result['scene']),result['original_prompt'])
                             control.update(metadata=info,report=report.to_dict(),image_url='/outputs/'+info['filename'])

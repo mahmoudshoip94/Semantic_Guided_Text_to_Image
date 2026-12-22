@@ -1,6 +1,12 @@
 # backend/main.py
 import os
 import math
+
+# Bound CPU inference threads on the target hybrid laptop CPU. Environment
+# overrides remain available for other hardware and standalone evaluation.
+_cpu_threads = str(min(6, os.cpu_count() or 1))
+os.environ.setdefault("OMP_NUM_THREADS", _cpu_threads)
+os.environ.setdefault("MKL_NUM_THREADS", _cpu_threads)
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
@@ -65,12 +71,11 @@ app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 class GenerateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prompt: str
-    negative_prompt: Optional[str] = None
-    num_inference_steps: int = Field(default=30, ge=1, le=100)
-    guidance_scale: float = Field(default=7.5, ge=1.0, le=20.0)
+    num_inference_steps: int = Field(default=4, ge=1, le=20)
+    guidance_scale: Literal[1.0] = 1.0
     seed: int = Field(default=42, ge=0, le=2**32 - 1)
-    width: int = Field(default=1024, ge=512, le=1024, multiple_of=8)
-    height: int = Field(default=1024, ge=512, le=1024, multiple_of=8)
+    width: int = Field(default=768, ge=512, le=1024, multiple_of=16)
+    height: int = Field(default=768, ge=512, le=1024, multiple_of=16)
     correction_method: Literal["rule_based", "transformer"] = "transformer"
     evaluation_mode: Optional[Literal["direct", "transformer_optimization", "transformer_feedback"]] = None
 
@@ -92,7 +97,6 @@ class CorrectionPreviewRequest(BaseModel):
     scene: dict
     verification_report: dict
     history: list[dict] = Field(default_factory=list)
-    negative_prompt: Optional[str] = None
     source_attempt: Optional[int] = None
 
 
@@ -141,7 +145,6 @@ def generate(req: GenerateRequest):
     try:
         result = generate_and_verify(
             prompt=req.prompt,
-            negative_prompt=req.negative_prompt,
             num_inference_steps=req.num_inference_steps,
             guidance_scale=req.guidance_scale,
             seed=req.seed,
@@ -165,13 +168,12 @@ def generate(req: GenerateRequest):
 
 @app.post("/generate-verify")
 def generate_verify(req: GenerateRequest):
-    """NLP -> SDXL -> CV check -> bounded correction (max 3 images)."""
+    """NLP -> FLUX.2 Klein -> CV check -> bounded correction (max 3 images)."""
     if not req.prompt.strip():
         raise HTTPException(status_code=422, detail="Prompt is empty")
     try:
         return generate_and_verify(
             prompt=req.prompt,
-            negative_prompt=req.negative_prompt,
             num_inference_steps=req.num_inference_steps,
             guidance_scale=req.guidance_scale,
             seed=req.seed,

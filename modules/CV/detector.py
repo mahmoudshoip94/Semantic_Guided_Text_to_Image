@@ -5,7 +5,7 @@ we query the object names from the scene graph, keep boxes + confidence scores,
 and remove duplicate boxes per class (class-aware NMS) so instances can be counted.
 
 Hardware: ~0.7 GB of weights in fp32. Runs on a 4 GB GPU (inference only) or on CPU.
-Call unload() after evaluating so SDXL gets the GPU back (sequential loading).
+Call unload() after evaluating so FLUX.2 Klein gets the GPU back (sequential loading).
 No training / fine-tuning happens here.
 """
 from __future__ import annotations
@@ -151,7 +151,7 @@ class GroundingDinoDetector:
 
     @gpu_operation("Grounding DINO unloading")
     def unload(self) -> None:
-        """Free the GPU memory (call before generating the next SDXL candidate)."""
+        """Free the GPU memory (call before generating the next FLUX.2 Klein candidate)."""
         self.offload()
         self._model = None
         self._processor = None

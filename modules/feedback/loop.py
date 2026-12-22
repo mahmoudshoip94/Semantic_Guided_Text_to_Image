@@ -151,7 +151,7 @@ def run_variant(variant: str, prompt: str, scene: dict, generate, evaluator, see
     result = LoopResult(variant)
     plan = CorrectionPlan(base)
     plan.audit = {"requested_method": correction_method, "method": "direct", "executed_method": "direct",
-                  "strategy": "Original user input", "reason": "Direct SDXL; no Transformer",
+                  "strategy": "Original user input", "reason": "Direct FLUX.2 Klein; no Transformer",
                   "transformer_invoked": False, "purpose": "initial_generation"}
     if correction_method == "transformer":
         from .transformer import transformer_plan
@@ -166,7 +166,7 @@ def run_variant(variant: str, prompt: str, scene: dict, generate, evaluator, see
             "skipped": list(plan.skipped), **deepcopy(plan.audit)})
     if prompt_validator:
         if progress:
-            progress({"stage": "checking_tokens", "message": "Checking both SDXL token limits; first model load may take longer"})
+            progress({"stage": "checking_tokens", "message": "Checking FLUX Qwen3 conditioning token limit"})
         plan.token_counts = prompt_validator(plan.prompt)
     template = None
     source_attempt = None
@@ -209,7 +209,7 @@ def run_variant(variant: str, prompt: str, scene: dict, generate, evaluator, see
                     "attempt": attempt, "seed": current_seed, "prompt": plan.prompt,
                     "original_prompt": prompt, "previous_prompt": result.candidates[-1].prompt if result.candidates else prompt,
                     "executed_method": executed, "correction": deepcopy(plan.audit)}})
-            LOG.info("Image attempt=%s seed=%s requested=%s executed=%s SDXL_prompt=%r",
+            LOG.info("Image attempt=%s seed=%s requested=%s executed=%s FLUX_prompt=%r",
                      attempt, current_seed, correction_method, executed, plan.prompt)
             image, seconds = generate(plan.prompt, current_seed)
             if result.correction_events:

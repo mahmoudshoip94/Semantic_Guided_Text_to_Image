@@ -1,42 +1,17 @@
 """Manual Qwen preview from saved evidence. Never generates or evaluates an image."""
 from copy import deepcopy
-import threading
 
 from modules.CV.output import Check
 from modules.NLP.output import require_generation_ready
 from modules.feedback.transformer import transformer_plan
-from .model import MODEL_ID
-from .prompt_limits import PromptLimitError
+from .model import load_tokenizer
+from .prompt_limits import check_prompt_limits
 from .runtime import runtime_info
 
-_tokenizers = None
-_tokenizer_lock = threading.Lock()
 
-
-def validate_preview_prompt(text, negative_prompt=None):
-    """Read cached native SDXL tokenizer/config files only, without loading SDXL weights."""
-    global _tokenizers
-    with _tokenizer_lock:
-        if _tokenizers is None:
-            from transformers import CLIPTokenizer, CLIPTextConfig
-            pairs = []
-            for suffix in ("", "_2"):
-                tokenizer = CLIPTokenizer.from_pretrained(MODEL_ID, subfolder="tokenizer" + suffix,
-                                                          local_files_only=True)
-                config = CLIPTextConfig.from_pretrained(MODEL_ID, subfolder="text_encoder" + suffix,
-                                                       local_files_only=True)
-                pairs.append(("text_encoder" + suffix, tokenizer,
-                              min(tokenizer.model_max_length, config.max_position_embeddings)))
-            _tokenizers = pairs
-        counts = []
-        for name, tokenizer, limit in _tokenizers:
-            for field, value in (("prompt", text), ("negative_prompt", negative_prompt)):
-                if value and value.strip():
-                    ids = tokenizer(value, truncation=False, add_special_tokens=True)["input_ids"]
-                    counts.append({"field": field, "encoder": name, "tokens": len(ids), "limit": limit})
-        if any(c["tokens"] > c["limit"] for c in counts):
-            raise PromptLimitError(counts)
-        return counts
+def validate_preview_prompt(text):
+    """Validate using the cached FLUX tokenizer without loading model weights."""
+    return check_prompt_limits(load_tokenizer(local_files_only=True), text)
 
 
 class SavedVerificationEvidence:
@@ -65,7 +40,7 @@ class SavedVerificationEvidence:
         return deepcopy(self._data)
 
 
-def preview_correction(original_prompt, scene, verification_report, history=None, negative_prompt=None,
+def preview_correction(original_prompt, scene, verification_report, history=None,
                        source_attempt=None, progress=None):
     original = deepcopy(scene)
     require_generation_ready(original, original_prompt)
@@ -76,11 +51,10 @@ def preview_correction(original_prompt, scene, verification_report, history=None
     if any(not isinstance(h, dict) or not isinstance(h.get("prompt"), str) for h in history):
         raise ValueError("Invalid saved correction history")
     plan = transformer_plan(original_prompt, original, evidence, history,
-        lambda text: validate_preview_prompt(text, negative_prompt), progress)
+        validate_preview_prompt, progress)
     return {"kind": "correction_preview", "preview_only": True, "image_generated": False,
             "source_attempt": source_attempt, "original_prompt": original_prompt, "scene": original,
             "saved_verification_report": deepcopy(verification_report), "history": history,
-            "negative_prompt": negative_prompt,
             "corrected_prompt": plan.prompt, "targets": plan.applied, "audit": plan.audit,
             "accepted_for_generation": bool(plan.applied), "notes": plan.skipped,
             "token_counts": plan.token_counts, "decision": plan.reason, "backend": runtime_info()}

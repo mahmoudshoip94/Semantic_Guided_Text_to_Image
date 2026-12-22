@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import uuid
 
-API_CONTRACT = "three-image-qwen-v4"
+API_CONTRACT = "three-image-flux-v1"
 ROOT = Path(__file__).resolve().parents[1]
 _SOURCES = ["backend/main.py", "backend/jobs.py", "backend/pipeline.py", "backend/runtime.py",
             "backend/correction_preview.py", "modules/feedback/loop.py", "modules/feedback/correction.py",

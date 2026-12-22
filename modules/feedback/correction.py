@@ -64,7 +64,7 @@ def _object_facts(objects):
 def plan_correction(original_prompt, scene, failed_checks, validate_prompt=None):
     plan = CorrectionPlan(original_prompt)
     if validate_prompt is None:
-        plan.reason = "Correction skipped: native SDXL token validation is unavailable"
+        plan.reason = "Correction skipped: native FLUX.2 Klein token validation is unavailable"
         return plan
     plan.token_counts = validate_prompt(original_prompt)
     objects = {o["id"]: o for o in scene.get("objects", [])}

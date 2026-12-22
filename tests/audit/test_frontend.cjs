@@ -31,7 +31,7 @@ const document={
   querySelectorAll(selector){if(selector==='.pipeline li')return pipeline;if(selector==='[data-original]')return all.filter(e=>'original' in e.dataset);return [];},
   querySelector(selector){if(selector==='.canvas')return canvas;const m=selector.match(/data-stage="([^"]+)"/);return m?pipeline.find(e=>e.dataset.stage===m[1]):null;}
 };
-const health={api_contract:'three-image-qwen-v4',restart_required:false,cuda_available:true};
+const health={api_contract:'three-image-flux-v1',restart_required:false,cuda_available:true};
 const context={document,Node:Element,console,Blob,URL,AbortController,setTimeout,clearTimeout,
   crypto:require('node:crypto').webcrypto,fetch:async()=>({ok:true,json:async()=>health})};
 vm.createContext(context);

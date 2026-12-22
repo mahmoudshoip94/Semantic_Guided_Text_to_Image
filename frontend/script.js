@@ -1,9 +1,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const API_CONTRACT = 'three-image-qwen-v4';
+const API_CONTRACT = 'three-image-flux-v1';
 const form = $('generate-form');
 const state = { busy: false, jobId: null, request: null, result: null, mode: 'original', sceneKey: '', preview: '', active: null, serverAck: null };
-const stages = { parsing: 'nlp', optimizing: 'nlp', checking_tokens: 'generation', waiting_gpu: 'generation', loading_sdxl: 'generation', generating: 'generation', image_saved: 'generation', detecting: 'verification', verifying: 'verification', clip: 'verification', correcting: 'correction' };
+const stages = { parsing: 'nlp', optimizing: 'nlp', checking_tokens: 'generation', waiting_gpu: 'generation', loading_flux: 'generation', generating: 'generation', image_saved: 'generation', detecting: 'verification', verifying: 'verification', clip: 'verification', correcting: 'correction' };
 const blobUrls = new Set();
 const hide = (id, hidden = true) => $(id).classList.toggle('hidden', hidden);
 const pct = value => Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : 'Unavailable';
@@ -228,7 +228,7 @@ function showError(error) {
   if (state.active && !error.reconnect) document.querySelector(`[data-stage="${state.active}"]`).classList.add('failed');
 }
 function readSettings(verify) {
-  return { prompt: $('prompt').value, negative_prompt: $('negative-prompt').value,
+  return { prompt: $('prompt').value,
     num_inference_steps: Number($('steps').value), guidance_scale: Number($('guidance').value),
     seed: Number($('seed').value), width: Number($('width').value), height: Number($('height').value),
     evaluation_mode: null, correction_method: 'transformer', verify };
@@ -301,7 +301,7 @@ function renderResult(data) {
     attempts = data.attempts; renderScene(data.scene, data.original_prompt);
     const overlay = best.overlay_available === false ? null : best.boxes_url;
     hero(best.image_url, overlay, data.verification_enabled === false ? 'Generated image · CV disabled' : best.verified === false ? 'Available image · unverified' : `Selected best · attempt ${best.attempt}`,
-      `Seed ${best.seed} · SDXL call ${seconds(best.seconds)} · ${config.width} × ${config.height}`);
+      `Seed ${best.seed} · FLUX call ${seconds(best.seconds)} · ${config.width} × ${config.height}`);
     $('hero-media').append(visiblePrompts(best, data));
     $('score').replaceChildren(score(best.report), counts(best.report)); $('checks').replaceChildren(checkTable(best.report.checks));
     $('selection-reason').textContent = data.best_selection_reason;
@@ -315,7 +315,7 @@ function renderResult(data) {
   } else {
     const meta = data.metadata;
     attempts = [{ attempt: 1, seed: meta.seed, prompt: state.request.prompt, image_url: data.image_url, seconds: meta.elapsed_seconds, metadata: meta, overlay_available: false, report: null }];
-    hero(data.image_url, null, 'Generated image · verification off', `Seed ${meta.seed} · SDXL call ${seconds(meta.elapsed_seconds)} · ${meta.width} × ${meta.height}`);
+    hero(data.image_url, null, 'Generated image · verification off', `Seed ${meta.seed} · FLUX call ${seconds(meta.elapsed_seconds)} · ${meta.width} × ${meta.height}`);
     markComplete('generation'); $('run-summary').textContent = `${seconds(data.elapsed_seconds)} end to end · Generation only; NLP, CV verification and correction were not run.`;
   }
   $('view-overlay').disabled = !attempts.some(a => a.boxes_url && a.overlay_available !== false);

@@ -70,7 +70,7 @@ class ImageEvaluator:
         self.confident_threshold = confident_threshold
 
     def unload(self) -> None:
-        """Give the GPU back to SDXL between candidates."""
+        """Give the GPU back to FLUX.2 Klein between candidates."""
         for part in (self.detector, self.similarity):
             if hasattr(part, "unload"):
                 part.unload()

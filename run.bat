@@ -4,9 +4,11 @@ title Semantic Image Studio
 
 REM ── 1. Move to project root ─────────────────────────────────────────────
 cd /d "%~dp0"
+if not defined HF_XET_CACHE set "HF_XET_CACHE=%CD%\.cache\xet"
 
 REM ── 2. Locate the venv Python ────────────────────────────────────────────
 set "VENV_PY=backend\.venv\Scripts\python.exe"
+if not exist "%VENV_PY%" set "VENV_PY=venv\Scripts\python.exe"
 if not exist "%VENV_PY%" (
     echo [ERROR] Virtual environment not found at backend\.venv
     echo         Create it with:
@@ -28,7 +30,7 @@ if errorlevel 1 (
     exit /b 1
 )
 echo Starting FastAPI on http://127.0.0.1:8000 ...
-start "SDXL Backend" cmd /k ""%VENV_PY%" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1"
+start "FLUX NF4 Backend" cmd /k ""%VENV_PY%" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1"
 
 REM ── 4. Wait for /health, then open the browser ─────────────────────────
 echo Waiting for the server to become healthy...
@@ -37,12 +39,12 @@ for /f %%T in ('powershell -NoProfile -Command "[DateTimeOffset]::UtcNow.ToUnixT
 :waitloop
 timeout /t 2 >nul
 powershell -NoProfile -Command ^
-  "try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 3; if ($r.api_contract -eq 'three-image-qwen-v4' -and -not $r.restart_required) { exit 0 }; exit 1 } catch { exit 1 }"
+  "try { $r = Invoke-RestMethod -Uri 'http://127.0.0.1:8000/health' -TimeoutSec 3; if ($r.api_contract -eq 'three-image-flux-v1' -and -not $r.restart_required) { exit 0 }; exit 1 } catch { exit 1 }"
 if not errorlevel 1 goto ready
 powershell -NoProfile -Command "if ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -ge %STARTUP_DEADLINE%) { exit 1 } else { exit 0 }"
 if not errorlevel 1 goto waitloop
 echo [ERROR] Backend did not become ready within 120 seconds.
-echo Check the SDXL Backend window for startup errors. Models load on the first request.
+echo Check the FLUX NF4 Backend window for startup errors. Models load on the first request.
 pause
 exit /b 1
 

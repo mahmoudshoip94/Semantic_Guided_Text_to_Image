@@ -130,11 +130,11 @@ def test_oom_is_explicit_and_depth_recovers(monkeypatch):
     assert gpu._local.depth==0
 
 
-def test_native_sdxl_tokenizers_positive_negative_limits():
+def test_native_flux_tokenizer_limit():
     from backend.correction_preview import validate_preview_prompt
     from backend.prompt_limits import PromptLimitError
-    counts=validate_preview_prompt("A red cup.","blurry, watermark")
-    assert len(counts)==4 and {c["limit"] for c in counts}=={77}
-    with pytest.raises(PromptLimitError) as exc:validate_preview_prompt("A red cup.","blurry "*100)
-    assert any(c["field"]=="negative_prompt" and c["tokens"]>c["limit"] for c in exc.value.counts)
+    counts = validate_preview_prompt("A red cup.")
+    assert len(counts) == 1 and counts[0]["limit"] == 512
+    with pytest.raises(PromptLimitError):
+        validate_preview_prompt("a red cup " * 300)
     assert model._pipeline is None

@@ -1,5 +1,7 @@
 # Audit checkpoint
 
+> Historical pre-migration evidence from the SDXL baseline (Git checkpoint `checkpoint-pre-flux-2026-12-22`). Current FLUX architecture and launch instructions are in [README.md](README.md). The local migration measurements are in [FLUX_MIGRATION_REPORT.md](FLUX_MIGRATION_REPORT.md).
+
 Updated: 2026-12-16 (Africa/Cairo). Resume this file before running more inference.
 
 ## Completed

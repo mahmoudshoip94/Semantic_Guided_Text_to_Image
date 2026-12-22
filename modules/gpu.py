@@ -1,4 +1,4 @@
-"""One process-wide GPU owner; cached weights rest on CPU between calls.
+"""One process-wide GPU owner; model transfers and residency are coordinated.
 
 Run one backend process: CUDA cannot be coordinated across uvicorn workers.
 """
@@ -15,14 +15,36 @@ class GPUError(RuntimeError):
     pass
 
 
+def host_commit_headroom_gib():
+    """Available committed virtual memory on Windows; RAM headroom elsewhere."""
+    import sys
+    if sys.platform == "win32":
+        import ctypes
+
+        class MemoryStatus(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                (name, ctypes.c_ulonglong) for name in (
+                    "total_phys", "avail_phys", "total_page", "avail_page",
+                    "total_virtual", "avail_virtual", "extended")]
+
+        memory = MemoryStatus()
+        memory.length = ctypes.sizeof(memory)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory)):
+            return memory.avail_page / 2**30
+    import psutil
+    return psutil.virtual_memory().available / 2**30
+
+
+
 def clear_cuda_cache():
-    gc.collect()
-    if torch.cuda.is_available():
-        try:
-            torch.cuda.empty_cache()
-        except RuntimeError:
-            # Cleanup must not replace the original GPU error or a saved result.
-            pass
+    with GPU_LOCK:
+        gc.collect()
+        if torch.cuda.is_available():
+            try:
+                torch.cuda.empty_cache()
+            except RuntimeError:
+                # Cleanup must not replace the original GPU error or a saved result.
+                pass
 
 
 def gpu_operation(stage):

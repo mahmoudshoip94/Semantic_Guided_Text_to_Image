@@ -1,4 +1,4 @@
-"""Shared CPU Qwen engine and validated, failure-guided SDXL prompt correction."""
+"""Shared CPU Qwen engine and validated, failure-guided FLUX.2 Klein prompt correction."""
 from copy import deepcopy
 import json
 import logging
@@ -14,7 +14,7 @@ LOG = logging.getLogger("uvicorn.error.correction")
 MAX_INPUT_TOKENS = 4096
 MAX_NEW_TOKENS = 192
 DECODE_SECONDS = 60.0
-SYSTEM_PROMPT = """You are optimizing prompts for SDXL, an image-generation model
+SYSTEM_PROMPT = """You are optimizing prompts for FLUX.2 Klein, an image-generation model
 that can struggle with object counts, attribute binding and spatial relationships.
 
 When visual verification detects a confirmed mismatch,
@@ -38,9 +38,9 @@ No JSON, markdown or explanations."""
 
 
 OPTIMIZATION_EXAMPLES = (
-    {"role": "user", "content": "Task: initial_optimization\nImmutable original scene: A white dog below two black birds.\nRequired object groups: one white dog; two black birds.\nRequired relation: white dog below black birds.\nWrite the complete SDXL scene prompt only."},
+    {"role": "user", "content": "Task: initial_optimization\nImmutable original scene: A white dog below two black birds.\nRequired object groups: one white dog; two black birds.\nRequired relation: white dog below black birds.\nWrite the complete FLUX.2 Klein scene prompt only."},
     {"role": "assistant", "content": "One white dog is below exactly two black birds."},
-    {"role": "user", "content": "Task: visual_correction\nImmutable original scene: A purple cup left of two yellow books.\nPrevious generation prompt: A purple cup left of two yellow books.\nRequired: two yellow books. Detected: one yellow book.\nPreviously unsuccessful prompt: A purple cup left of two yellow books.\nWrite a different, complete SDXL scene prompt only."},
+    {"role": "user", "content": "Task: visual_correction\nImmutable original scene: A purple cup left of two yellow books.\nPrevious generation prompt: A purple cup left of two yellow books.\nRequired: two yellow books. Detected: one yellow book.\nPreviously unsuccessful prompt: A purple cup left of two yellow books.\nWrite a different, complete FLUX.2 Klein scene prompt only."},
     {"role": "assistant", "content": "Exactly two yellow books are to the right of a single purple cup."},
 )
 
@@ -106,7 +106,7 @@ def _prompt_request(payload):
         lines.append(payload["retry_instruction"])
         if payload.get("rejected_prompt"):
             lines.append("Rejected response: " + payload["rejected_prompt"])
-    lines.append("Write the complete SDXL scene prompt now. Scene description only.")
+    lines.append("Write the complete FLUX.2 Klein scene prompt now. Scene description only.")
     return "\n".join(lines)
 
 
@@ -129,6 +129,11 @@ class CPUCorrector:
         self._lock = threading.Lock()
         self._model = None
         self._tokenizer = None
+
+    def unload(self):
+        """Release CPU weights when the shared pipeline needs host commit headroom."""
+        with self._lock:
+            self._model = None
 
     def _load_tokenizer(self):
         if self._tokenizer is None:
@@ -300,7 +305,7 @@ def safe_scene_plan(original_prompt, scene, report, history, validate_prompt, re
         return CorrectionPlan(text, applied=[{"kind": "scene_graph", "text": text}],
                               token_counts=counts, skipped=[reason],
                               reason=audit["fallback_decision"], audit=audit)
-    raise ValueError("No distinct complete Scene Graph rendering fits the SDXL limits: " + "; ".join(errors))
+    raise ValueError("No distinct complete Scene Graph rendering fits the FLUX.2 Klein limits: " + "; ".join(errors))
 
 
 def transformer_plan(original_prompt, scene, report, history, validate_prompt, progress=None,
@@ -328,7 +333,7 @@ def transformer_plan(original_prompt, scene, report, history, validate_prompt, p
         audit["attempts"].append(entry)
         try:
             if validate_prompt is None:
-                raise ValueError("Native SDXL token validation is required")
+                raise ValueError("Native FLUX.2 Klein token validation is required")
             if progress:
                 progress({"stage": "optimizing" if initial else "correcting",
                           "message": f"Qwen: {audit['purpose']} (attempt {retry + 1}/2)"})
@@ -343,7 +348,7 @@ def transformer_plan(original_prompt, scene, report, history, validate_prompt, p
                              diagnostics=diagnostics, require_useful=bool(failed))
             counts = validate_prompt(corrected)
             entry.update(status="accepted", semantic_guard=diagnostics)
-            reason = "Qwen rewrite preserves immutable scene requirements and passes SDXL token limits"
+            reason = "Qwen rewrite preserves immutable scene requirements and passes FLUX.2 Klein token limits"
             audit.update(method="transformer", executed_method="transformer", validated_prompt=corrected,
                          strategy="Explicit failure-guided rewrite" if failed else "Clarify the original scene",
                          reason=reason, semantic_guard=diagnostics,
